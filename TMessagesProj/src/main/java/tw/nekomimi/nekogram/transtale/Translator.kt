@@ -106,6 +106,8 @@ interface Translator {
         const val providerDeepLOfficial = 11
         const val providerDeepLFree = 12
         const val providerYandex = 13
+        // Step 2: NagramX-only provider (RealMicrosoftTranslator).
+        const val providerRealMicrosoft = 14
 
         @JvmStatic
         val providers = intArrayOf(
@@ -121,7 +123,8 @@ interface Translator {
             providerTranSmart,
             providerLLM,
             providerDeepLOfficial,
-            providerDeepLFree
+            providerDeepLFree,
+            providerRealMicrosoft
         )
 
         /** The translator selected by the current [NekoConfig.translationProvider] setting. */
@@ -138,6 +141,7 @@ interface Translator {
             providerTelegram -> TelegramAPITranslator
             providerTranSmart -> TranSmartTranslator
             providerLLM -> LLMTranslator
+            providerRealMicrosoft -> RealMicrosoftTranslator
             else -> throw IllegalArgumentException()
         }
 

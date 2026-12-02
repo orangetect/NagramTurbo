@@ -154,6 +154,12 @@ android {
         coreLibraryDesugaringEnabled true
     }
 
+    javaCompileOptions {
+        annotationProcessorOptions {
+            arguments += ['room.schemaLocation': "$projectDir/schemas".toString()]
+        }
+    }
+
     splits {
 
         abi {
@@ -424,6 +430,12 @@ dependencies {
     implementation 'com.jaredrummler:truetypeparser-light:1.0.0'
     // add for up
     implementation 'org.unifiedpush.android:connector:3.1.2'
+    // add for save deleted messages (ported from NagramX, Step 1: AyuGram Room DB)
+    implementation 'androidx.room:room-runtime:2.8.4'
+    annotationProcessor 'androidx.room:room-compiler:2.8.4'
+    // Step 2: translator library from Nekogram, needed by the ported
+    // RealMicrosoftTranslator (same dependency NagramX used).
+    implementation 'app.nekogram.translator:translator:1.6.1'
     // add for copy webm and tgs to gif
     implementation "com.airbnb.android:lottie:6.4.1"
     // add for passkeys

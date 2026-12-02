@@ -20,6 +20,8 @@ public class CellGroup {
     public static final int ITEM_TYPE_HEADER = 4;
     public static final int ITEM_TYPE_TEXT_DETAIL = 5;
     public static final int ITEM_TYPE_TEXT = 6;
+    // Step 2: ported from NagramX for ConfigCellTextCheckIcon (Ayu clear-DB row).
+    public static final int ITEM_TYPE_TEXT_CHECK_ICON = 7;
 
     public BaseFragment thisFragment;
     public RecyclerListView listView;

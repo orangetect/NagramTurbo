@@ -202,6 +202,37 @@ public class NekoConfig {
     // priv branch changes
     public static ConfigItem localPremium = addConfig("localPremium", configTypeBool, false);
 
+    // Ported from NagramX (Step 1, mechanical layer): X-only keys, see INVENTORY §4.1.
+    // NOT added as ConfigItem: markReadAfterSend, sendReadMessagePackets,
+    // sendOnlinePackets, sendUploadProgress — N already holds them as plain
+    // boolean fields with the identical preference keys (loaded in loadConfig).
+    public static final int DNS_TYPE_DEFAULT = 0;
+    public static final int DNS_TYPE_NAX = 1;
+    public static final int DNS_TYPE_SYSTEM = 2;
+    public static final int DNS_TYPE_CUSTOM_DOH = 3;
+    public static ConfigItem dnsType = addConfig("DnsType", configTypeInt, DNS_TYPE_DEFAULT);
+    public static ConfigItem forceFontWeightFallback = addConfig("forceFontWeightFallback", configTypeBool, false);
+    public static ConfigItem disableSwipeToNextTopic = addConfig("disableSwipeToNextTopic", configTypeBool, false);
+    public static ConfigItem minimizedStickerCreator = addConfig("minimizedStickerCreator", configTypeBool, false);
+    public static ConfigItem uploadBoost = addConfig("uploadBoost", configTypeBool, false);
+    // Step 2 (ghost-mode reconciliation): canonical keys are N's plain-field
+    // keys — sendReadStoryPackets (not X's sendReadStoriesPackets),
+    // sendOfflineAfterOnline (not X's sendOfflinePacketAfterOnline) and
+    // showGhostToggleInDrawer (not X's showGhostInDrawer). The X keys are NOT
+    // registered here anymore, so nothing writes them; migrateGhostKeys()
+    // (called from loadConfig) copies an X user's stored values over once.
+    // showGhostModeStatus has no N counterpart and stays as a ConfigItem.
+    public static ConfigItem showGhostModeStatus = addConfig("showGhostModeStatus", configTypeBool, false);
+    // Ghost-mode per-item locks (X-only). The lock key names keep X's wording
+    // (sendReadStoriesPacketsLocked / sendOfflinePacketAfterOnlineLocked) so
+    // an X user's lock settings survive; they are distinct keys with no N
+    // counterpart, so there is no naming conflict.
+    public static ConfigItem sendReadMessagePacketsLocked = addConfig("sendReadMessagePacketsLocked", configTypeBool, false);
+    public static ConfigItem sendReadStoriesPacketsLocked = addConfig("sendReadStoriesPacketsLocked", configTypeBool, false);
+    public static ConfigItem sendOnlinePacketsLocked = addConfig("sendOnlinePacketsLocked", configTypeBool, false);
+    public static ConfigItem sendUploadProgressLocked = addConfig("sendUploadProgressLocked", configTypeBool, false);
+    public static ConfigItem sendOfflinePacketAfterOnlineLocked = addConfig("sendOfflinePacketAfterOnlineLocked", configTypeBool, false);
+
     public static ConfigItem localeToDBC = addConfig("LocaleToDBC", configTypeBool, false);
 
     static {
@@ -272,6 +303,10 @@ public class NekoConfig {
             for (int a = 1; a <= 5; a++) {
                 datacenterInfos.add(new DatacenterInfo(a));
             }
+            // Step 2: one-time migration from NagramX's ghost preference keys
+            // to N's canonical keys (see migrateGhostKeys). Runs before the
+            // ghost fields below are read, so an X user's values survive.
+            migrateGhostKeys();
             // ~ Ghost essentials
             sendReadMessagePackets = preferences.getBoolean("sendReadMessagePackets", true);
             sendOnlinePackets = preferences.getBoolean("sendOnlinePackets", true);
@@ -287,12 +322,39 @@ public class NekoConfig {
         }
     }
 
+    // Step 2: NagramX stored ghost settings under different preference keys
+    // (sendReadStoriesPackets, sendOfflinePacketAfterOnline, showGhostInDrawer).
+    // Copy a stored X value onto N's canonical key once, then delete the X
+    // key so the migration never runs again. N users never have the X keys,
+    // so this is a no-op for them and their settings are untouched.
+    private static void migrateGhostKeys() {
+        SharedPreferences.Editor editor = null;
+        if (preferences.contains("sendReadStoriesPackets")) {
+            editor = preferences.edit();
+            editor.putBoolean("sendReadStoryPackets", preferences.getBoolean("sendReadStoriesPackets", true));
+            editor.remove("sendReadStoriesPackets");
+        }
+        if (preferences.contains("sendOfflinePacketAfterOnline")) {
+            if (editor == null) editor = preferences.edit();
+            editor.putBoolean("sendOfflineAfterOnline", preferences.getBoolean("sendOfflinePacketAfterOnline", false));
+            editor.remove("sendOfflinePacketAfterOnline");
+        }
+        if (preferences.contains("showGhostInDrawer")) {
+            if (editor == null) editor = preferences.edit();
+            editor.putBoolean("showGhostToggleInDrawer", preferences.getBoolean("showGhostInDrawer", false));
+            editor.remove("showGhostInDrawer");
+        }
+        if (editor != null) editor.apply();
+    }
+
     public static void setGhostMode(boolean enabled) {
-        sendReadMessagePackets   = !enabled;
-        sendOnlinePackets        = !enabled;
-        sendUploadProgress       = !enabled;
-        sendReadStoryPackets     = !enabled;
-        sendOfflineAfterOnline   = enabled;
+        // Step 2: a locked item is never flipped by the master ghost toggle
+        // (X behaviour: long-press an item in the ghost settings to lock it).
+        if (!sendReadMessagePacketsLocked.Bool()) sendReadMessagePackets = !enabled;
+        if (!sendOnlinePacketsLocked.Bool()) sendOnlinePackets = !enabled;
+        if (!sendUploadProgressLocked.Bool()) sendUploadProgress = !enabled;
+        if (!sendReadStoriesPacketsLocked.Bool()) sendReadStoryPackets = !enabled;
+        if (!sendOfflinePacketAfterOnlineLocked.Bool()) sendOfflineAfterOnline = enabled;
 
         preferences.edit()
                 .putBoolean("sendReadMessagePackets", sendReadMessagePackets)

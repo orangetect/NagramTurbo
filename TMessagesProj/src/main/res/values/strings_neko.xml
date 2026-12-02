@@ -236,4 +236,7 @@
     <string name="InvalidPassQr">Invalid Passkey QR</string>
     <string name="PassQRPasswordTooShort">Password must be at least 8 characters</string>
     <string name="PassQRPasswordWarning">Security warning: this password is the only thing protecting your key. A weak password can be cracked offline, so mix uppercase, lowercase, numbers and symbols.</string>
+    <string name="Experimental">Experimental</string>
+    <string name="NagramXPushService">Push Service</string>
+    <string name="Appearance">Appearance</string>
 </resources>

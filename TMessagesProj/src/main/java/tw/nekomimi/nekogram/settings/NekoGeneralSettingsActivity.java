@@ -474,6 +474,7 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                             LocaleController.getString(R.string.ProviderLLMTranslate),
                             LocaleController.getString(R.string.ProviderDeepLTranslate),
                             LocaleController.getString(R.string.ProviderDeepLFreeTranslate),
+                            LocaleController.getString(R.string.ProviderRealMicrosoftTranslator),
                     }, (i, __) -> {
                         NekoConfig.translationProvider.setConfigInt(Translator.getProviders()[i]);
                         updateRows();
@@ -834,6 +835,9 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                                     break;
                                 case Translator.providerDeepLFree:
                                     value = LocaleController.getString(R.string.ProviderDeepLFreeTranslate);
+                                    break;
+                                case Translator.providerRealMicrosoft:
+                                    value = LocaleController.getString(R.string.ProviderRealMicrosoftTranslator);
                                     break;
                                 default:
                                     value = "Unknown";

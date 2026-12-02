@@ -704,6 +704,177 @@ object NaConfig {
             ConfigItem.configTypeString,
             "[]"
         )
+
+    // Step 2: ported from NagramX — keys used by AyuGram / regex filters /
+    // bookmarks / pinned reactions / translator-mode. Verbatim key, type, default.
+    val enableSaveDeletedMessages =
+        addConfig(
+            "EnableSaveDeletedMessages",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val enableSaveEditsHistory =
+        addConfig(
+            "EnableSaveEditsHistory",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val saveLocalLastSeen =
+        addConfig(
+            "SaveLocalLastSeen",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val messageSavingSaveMedia =
+        addConfig(
+            "MessageSavingSaveMedia",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveMediaInPrivateChats =
+        addConfig(
+            "SaveMediaInPrivateChats",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveMediaInPrivateChannels =
+        addConfig(
+            "SaveMediaInPrivateChannels",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveMediaInPrivateGroups =
+        addConfig(
+            "SaveMediaInPrivateGroups",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveMediaInPublicChannels =
+        addConfig(
+            "SaveMediaInPublicChannels",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveMediaInPublicGroups =
+        addConfig(
+            "SaveMediaInPublicGroups",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val saveDeletedMessageForBot =
+        addConfig(
+            "SaveDeletedMessageForBot", // save in bot chats
+            ConfigItem.configTypeBool,
+            false
+        )
+    val saveDeletedMessageForBotUser =
+        addConfig(
+            "SaveDeletedMessageForBotUser", // all messages from bot
+            ConfigItem.configTypeBool,
+            false
+        )
+    val translucentDeletedMessages =
+        addConfig(
+            "TranslucentDeletedMessages",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val useDeletedIcon =
+        addConfig(
+            "UseDeletedIcon",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val useEditedIcon =
+        addConfig(
+            "UseEditedIcon",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val customDeletedMark =
+        addConfig(
+            "CustomDeletedMark",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val blockedChannelsData =
+        addConfig(
+            "BlockedChannelsData",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val customFilteredUsersData =
+        addConfig(
+            "CustomFilteredUsersData",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val regexChatFiltersData =
+        addConfig(
+            "RegexChatFiltersData",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val regexFiltersExcludedDialogs =
+        addConfig(
+            "RegexFiltersExcludedDialogs",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val disableCrashlyticsCollection =
+        addConfig(
+            "DisableCrashlyticsCollection",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val iconReplacements =
+        addConfig(
+            "IconReplacements",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val pinnedReactionsChannels =
+        addConfig(
+            "PinnedReactionsChannels",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val pinnedReactionsChats =
+        addConfig(
+            "PinnedReactionsChats",
+            ConfigItem.configTypeString,
+            "[]"
+        )
+    val usePinnedReactionsChannels =
+        addConfig(
+            "UsePinnedReactionsChannels",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val usePinnedReactionsChats =
+        addConfig(
+            "UsePinnedReactionsChats",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val translatorMode =
+        addConfig(
+            "TranslatorMode",
+            ConfigItem.configTypeInt,
+            0 // 0: off; 1: manual only; 2: all
+        )
+    val showAddToBookmark =
+        addConfig(
+            "ShowAddToBookmark",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val googleTranslateExp =
+        addConfig(
+            "GoogleTranslateExp",
+            ConfigItem.configTypeBool,
+            true
+        )
     val regexFiltersEnableInChats =
         addConfig(
             "RegexFiltersEnableInChats",
@@ -1091,6 +1262,148 @@ object NaConfig {
             "DisablePredictiveBackAnimation",
             ConfigItem.configTypeBool,
             false
+        )
+
+    // Step 2: ported from NagramX — per-provider LLM keys used by the ported
+    // llm/* layer (LlmConfig / PresetRegistry). N keeps its own single-key
+    // LLM model (llmProvider / llmApiKeys) alongside; the two do not share keys.
+    val llmProviderPreset =
+        addConfig(
+            "LlmProviderPreset",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val llmProviderOpenAIKey =
+        addConfig(
+            "LlmProviderOpenAIKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderOpenAIModel =
+        addConfig(
+            "LlmProviderOpenAIModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderGeminiKey =
+        addConfig(
+            "LlmProviderGeminiKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderGeminiModel =
+        addConfig(
+            "LlmProviderGeminiModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderGroqKey =
+        addConfig(
+            "LlmProviderGroqKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderGroqModel =
+        addConfig(
+            "LlmProviderGroqModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderDeepSeekKey =
+        addConfig(
+            "LlmProviderDeepSeekKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderDeepSeekModel =
+        addConfig(
+            "LlmProviderDeepSeekModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderXAIKey =
+        addConfig(
+            "LlmProviderXAIKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderXAIModel =
+        addConfig(
+            "LlmProviderXAIModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderCerebrasKey =
+        addConfig(
+            "LlmProviderCerebrasKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderCerebrasModel =
+        addConfig(
+            "LlmProviderCerebrasModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderOllamaCloudKey =
+        addConfig(
+            "LlmProviderOllamaCloudKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderOllamaCloudModel =
+        addConfig(
+            "LlmProviderOllamaCloudModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderOpenRouterKey =
+        addConfig(
+            "LlmProviderOpenRouterKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderOpenRouterModel =
+        addConfig(
+            "LlmProviderOpenRouterModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderVercelAIGatewayKey =
+        addConfig(
+            "LlmProviderVercelAIGatewayKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderVercelAIGatewayModel =
+        addConfig(
+            "LlmProviderVercelAIGatewayModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderVertexKey =
+        addConfig(
+            "LlmProviderVertexKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmProviderVertexModel =
+        addConfig(
+            "LlmProviderVertexModel",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmApiKey =
+        addConfig(
+            "LlmApiKey",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val llmModelName =
+        addConfig(
+            "LlmModelName",
+            ConfigItem.configTypeString,
+            ""
         )
     val llmProvider =
         addConfig(

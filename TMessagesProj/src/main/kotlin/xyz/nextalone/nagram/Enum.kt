@@ -34,3 +34,16 @@ enum class StickerShape(val value: Int) {
     ROUNDED(1),
     MESSAGE(2)
 }
+
+// Step 2: ported from NagramX (Enum.kt) — required by ported
+// llm/utils/ModelUtil.kt and helper/BookmarksHelper.kt.
+enum class ToggleResult {
+    ADDED,
+    REMOVED,
+    LIMIT_REACHED,
+}
+
+enum class ThinkingLevel {
+    MINIMAL,
+    LOW,
+}

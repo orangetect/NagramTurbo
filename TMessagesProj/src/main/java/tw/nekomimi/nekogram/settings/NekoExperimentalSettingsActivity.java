@@ -8,13 +8,30 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import com.radolyn.ayugram.AyuConstants;
+import com.radolyn.ayugram.database.AyuData;
+import com.radolyn.ayugram.messages.AyuMessagesController;
+import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.TextCheckBoxCell;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ItemOptions;
+import org.telegram.ui.Components.LayoutHelper;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
+import tw.nekomimi.nekogram.utils.ShareUtil;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
@@ -39,8 +56,11 @@ import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.SettingsActivity;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.FileInputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import kotlin.Unit;
@@ -93,7 +113,40 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
     private final AbstractConfigCell customAudioBitrateRow = cellGroup.appendCell(new ConfigCellCustom("customGroupVoipAudioBitrate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
-    
+
+    // Step 2: Ayu (ported from NagramX). Ghost mode and regex filters already
+    // have their own rows above (externalGhostModeRow / regexFiltersEnabledRow).
+    private final AbstractConfigCell headerAyuMoments = cellGroup.appendCell(new ConfigCellHeader("AyuMoments"));
+    private final AbstractConfigCell saveLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveLocalLastSeen()));
+    private final AbstractConfigCell enableSaveDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMessages()));
+    private final AbstractConfigCell enableSaveEditsHistoryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveEditsHistory()));
+    private final AbstractConfigCell messageSavingSaveMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageSavingSaveMedia(), LocaleController.getString(R.string.MessageSavingSaveMediaHint)));
+    private final AbstractConfigCell saveDeletedMessageForBotsUserRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser()));
+    private final AbstractConfigCell saveDeletedMessageInBotChatRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBot()));
+    private final AbstractConfigCell translucentDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTranslucentDeletedMessages()));
+    private final AbstractConfigCell useDeletedIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseDeletedIcon()));
+    private final AbstractConfigCell customDeletedMarkRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomDeletedMark(), "", null));
+    private final AbstractConfigCell clearMessageDatabaseRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "ClearMessageDatabase", null, AyuData.totalSize > 0 ? AndroidUtilities.formatFileSize(AyuData.totalSize) : "...", R.drawable.msg_clear, false, () -> new AlertDialog.Builder(getContext(), getResourceProvider())
+            .setTitle(LocaleController.getString(R.string.ClearMessageDatabase))
+            .setMessage(LocaleController.getString(R.string.AreYouSure))
+            .setPositiveButton(LocaleController.getString(R.string.Clear), (dialog, which) -> {
+                AlertDialog progressDialog = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
+                progressDialog.setCanCancel(false);
+                progressDialog.show();
+                Utilities.globalQueue.postRunnable(() -> {
+                    AyuMessagesController.getInstance().clean();
+                    AndroidUtilities.runOnUIThread(() -> {
+                        progressDialog.dismiss();
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.done, LocaleController.getString(R.string.ClearMessageDatabaseNotification)).show();
+                    });
+                    AyuData.loadSizes(this);
+                });
+            })
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> d.dismiss())
+            .makeRed(AlertDialog.BUTTON_POSITIVE)
+            .show()));
+    private final AbstractConfigCell dividerAyuMoments = cellGroup.appendCell(new ConfigCellDivider());
+
     private final AbstractConfigCell header2 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("N_Config")));
     private final AbstractConfigCell disableSecondAddressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSecondAddress()));
     private final AbstractConfigCell forceCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceCopy()));
@@ -171,6 +224,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     public NekoExperimentalSettingsActivity() {
         updateRows();
+        checkSaveDeletedRows();
+        checkSaveBotMsgRows();
+        checkUseDeletedIconRows();
     }
 
     private void setExternalStickerCacheCellsEnabled(boolean enabled) {
@@ -203,6 +259,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         super.onFragmentCreate();
 
         updateRows();
+        AyuData.loadSizes(this);
 
         return true;
     }
@@ -225,7 +282,13 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     presentFragment(new RegexFiltersSettingActivity());
                     return;
                 }
+                if (position == cellGroup.rows.indexOf(messageSavingSaveMediaRow) && (LocaleController.isRTL && x > AndroidUtilities.dp(76) || !LocaleController.isRTL && x < (view.getMeasuredWidth() - AndroidUtilities.dp(76)))) {
+                    showSaveMediaBottomSheet();
+                    return;
+                }
                 ((ConfigCellTextCheck) a).onClick((TextCheckCell) view);
+            } else if (a instanceof ConfigCellTextCheckIcon) {
+                ((ConfigCellTextCheckIcon) a).onClick();
             } else if (a instanceof ConfigCellSelectBox) {
                 ((ConfigCellSelectBox) a).onClick(view);
             } else if (a instanceof WithOnClick) {
@@ -305,6 +368,12 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             }
         });
         listView.setOnItemLongClickListener((view, position, x, y) -> {
+            if (position == cellGroup.rows.indexOf(clearMessageDatabaseRow)) {
+                ItemOptions options = ItemOptions.makeOptions(this, view);
+                options.add(R.drawable.msg_instant_link_solar, LocaleController.getString(R.string.ExportAyuDB), this::exportAyuDB);
+                options.show();
+                return true;
+            }
             var holder = listView.findViewHolderForAdapterPosition(position);
             if (holder != null && listAdapter.isEnabled(holder)) {
                 createLongClickDialog(view, NekoExperimentalSettingsActivity.this, "experimental", position);
@@ -349,6 +418,12 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 listAdapter.notifyItemChanged(cellGroup.rows.indexOf(ignoreBlockedRepliesRow));
             } else if (key.equals(NaConfig.INSTANCE.getShowChannelIcon().getKey())) {
                 updateRows();
+            } else if (key.equals(NaConfig.INSTANCE.getEnableSaveDeletedMessages().getKey())) {
+                checkSaveDeletedRows();
+            } else if (key.equals(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().getKey())) {
+                checkSaveBotMsgRows();
+            } else if (key.equals(NaConfig.INSTANCE.getUseDeletedIcon().getKey())) {
+                checkUseDeletedIconRows();
             } else if (key.equals(NaConfig.INSTANCE.getUseSystemNotificationColor().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
             }
@@ -509,6 +584,191 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }
 
     //impl ListAdapter
+
+    // Step 2: Ayu (ported from NagramX; HeaderCell ctor adapted — Turbo's
+    // HeaderCell has no (context, colorKey, size, padding, bool) constructor).
+    public void refreshAyuDataSize() {
+        if (listAdapter != null) {
+            ((ConfigCellTextCheckIcon) clearMessageDatabaseRow).setValue(AyuData.totalSize > 0 ? AndroidUtilities.formatFileSize(AyuData.totalSize) : "...");
+            listAdapter.notifyItemChanged(cellGroup.rows.indexOf(clearMessageDatabaseRow));
+        }
+    }
+
+    private void exportAyuDB() {
+        if (getParentActivity() == null) return;
+        AlertDialog progressDialog = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
+        progressDialog.setCanCancel(false);
+        progressDialog.show();
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                File dbFile = ApplicationLoader.applicationContext.getDatabasePath(AyuConstants.AYU_DATABASE);
+                File exportFile = new File(AndroidUtilities.getCacheDir(), AyuConstants.AYU_DATABASE_EXPORT);
+                AyuData.checkpointDatabase();
+                if (!AndroidUtilities.copyFile(dbFile, exportFile)) {
+                    if (!exportFile.delete()) exportFile.deleteOnExit();
+                    throw new IOException("Failed to copy Ayu database");
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    Context parentActivity = getParentActivity();
+                    progressDialog.dismiss();
+                    if (parentActivity != null) {
+                        ShareUtil.shareFile(parentActivity, exportFile);
+                    }
+                });
+            } catch (Exception e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    progressDialog.dismiss();
+                    if (getParentActivity() != null) {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.ErrorOccurred)).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void showSaveMediaBottomSheet() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity());
+        builder.setApplyTopPadding(false);
+        builder.setApplyBottomPadding(false);
+        LinearLayout linearLayout = new LinearLayout(getParentActivity());
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
+        builder.setCustomView(linearLayout);
+
+        HeaderCell headerCell = new HeaderCell(getParentActivity());
+        headerCell.setText(LocaleController.getString(R.string.MessageSavingSaveMedia).toUpperCase());
+        linearLayout.addView(headerCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        TextCheckBoxCell[] cells = new TextCheckBoxCell[5];
+        for (int a = 0; a < cells.length; a++) {
+            TextCheckBoxCell checkBoxCell = cells[a] = new TextCheckBoxCell(getParentActivity(), true, false);
+            if (a == 0) {
+                cells[a].setTextAndCheck(LocaleController.getString(R.string.MessageSavingSaveMediaInPrivateChats), NaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool(), true);
+            } else if (a == 1) {
+                cells[a].setTextAndCheck(LocaleController.getString(R.string.MessageSavingSaveMediaInPublicChannels), NaConfig.INSTANCE.getSaveMediaInPublicChannels().Bool(), true);
+            } else if (a == 2) {
+                cells[a].setTextAndCheck(LocaleController.getString(R.string.MessageSavingSaveMediaInPrivateChannels), NaConfig.INSTANCE.getSaveMediaInPrivateChannels().Bool(), true);
+            } else if (a == 3) {
+                cells[a].setTextAndCheck(LocaleController.getString(R.string.MessageSavingSaveMediaInPublicGroups), NaConfig.INSTANCE.getSaveMediaInPublicGroups().Bool(), true);
+            } else if (a == 4) {
+                cells[a].setTextAndCheck(LocaleController.getString(R.string.MessageSavingSaveMediaInPrivateGroups), NaConfig.INSTANCE.getSaveMediaInPrivateGroups().Bool(), true);
+            }
+            cells[a].setBackground(Theme.getSelectorDrawable(false));
+            cells[a].setOnClickListener(v -> {
+                if (!v.isEnabled()) {
+                    return;
+                }
+                checkBoxCell.setChecked(!checkBoxCell.isChecked());
+            });
+            linearLayout.addView(cells[a], LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 50));
+        }
+
+        FrameLayout buttonsLayout = new FrameLayout(getParentActivity());
+        buttonsLayout.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
+        linearLayout.addView(buttonsLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+
+        TextView textView = new TextView(getParentActivity());
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
+        textView.setGravity(Gravity.CENTER);
+        textView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        textView.setText(LocaleController.getString(R.string.Cancel).toUpperCase());
+        textView.setPadding(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(10), 0);
+        buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36, Gravity.TOP | Gravity.LEFT));
+        textView.setOnClickListener(v14 -> builder.getDismissRunnable().run());
+
+        textView = new TextView(getParentActivity());
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlue2));
+        textView.setGravity(Gravity.CENTER);
+        textView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        textView.setText(LocaleController.getString(R.string.Save).toUpperCase());
+        textView.setPadding(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(10), 0);
+        buttonsLayout.addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 36, Gravity.TOP | Gravity.RIGHT));
+        textView.setOnClickListener(v1 -> {
+            NaConfig.INSTANCE.getSaveMediaInPrivateChats().setConfigBool(cells[0].isChecked());
+            NaConfig.INSTANCE.getSaveMediaInPublicChannels().setConfigBool(cells[1].isChecked());
+            NaConfig.INSTANCE.getSaveMediaInPrivateChannels().setConfigBool(cells[2].isChecked());
+            NaConfig.INSTANCE.getSaveMediaInPublicGroups().setConfigBool(cells[3].isChecked());
+            NaConfig.INSTANCE.getSaveMediaInPrivateGroups().setConfigBool(cells[4].isChecked());
+
+            builder.getDismissRunnable().run();
+        });
+        showDialog(builder.create());
+    }
+
+    private void checkSaveDeletedRows() {
+        final boolean isSaveEnabled = NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
+        final List<AbstractConfigCell> allManagedRows = Arrays.asList(
+                messageSavingSaveMediaRow,
+                saveDeletedMessageForBotsUserRow,
+                saveDeletedMessageInBotChatRow,
+                translucentDeletedMessagesRow,
+                useDeletedIconRow,
+                customDeletedMarkRow
+        );
+        if (listAdapter == null) {
+            if (!isSaveEnabled) {
+                cellGroup.rows.removeAll(allManagedRows);
+            }
+            return;
+        }
+        if (isSaveEnabled) {
+            for (AbstractConfigCell row : allManagedRows) {
+                if (!cellGroup.rows.contains(row)) {
+                    cellGroup.rows.add(cellGroup.rows.indexOf(enableSaveDeletedMessagesRow) + 1, row);
+                }
+            }
+            listAdapter.notifyDataSetChanged();
+        } else {
+            for (AbstractConfigCell row : allManagedRows) {
+                cellGroup.rows.remove(row);
+            }
+            listAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void checkSaveBotMsgRows() {
+        boolean enabled = NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool();
+        if (listAdapter == null) {
+            if (!enabled) {
+                cellGroup.rows.remove(saveDeletedMessageInBotChatRow);
+            }
+            return;
+        }
+        if (enabled) {
+            final int index = cellGroup.rows.indexOf(saveDeletedMessageForBotsUserRow);
+            if (index >= 0 && !cellGroup.rows.contains(saveDeletedMessageInBotChatRow)) {
+                cellGroup.rows.add(index + 1, saveDeletedMessageInBotChatRow);
+                listAdapter.notifyItemInserted(index + 1);
+            }
+        } else if (cellGroup.rows.remove(saveDeletedMessageInBotChatRow)) {
+            listAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void checkUseDeletedIconRows() {
+        boolean enabled = NaConfig.INSTANCE.getUseDeletedIcon().Bool();
+        if (listAdapter == null) {
+            if (enabled) {
+                cellGroup.rows.remove(customDeletedMarkRow);
+            }
+            return;
+        }
+        if (!enabled) {
+            final int index = cellGroup.rows.indexOf(useDeletedIconRow);
+            if (index >= 0 && !cellGroup.rows.contains(customDeletedMarkRow)) {
+                cellGroup.rows.add(index + 1, customDeletedMarkRow);
+                listAdapter.notifyItemInserted(index + 1);
+            }
+        } else if (cellGroup.rows.remove(customDeletedMarkRow)) {
+            listAdapter.notifyDataSetChanged();
+        }
+    }
+
     private class ListAdapter extends BaseListAdapter {
 
         public ListAdapter(Context context) {

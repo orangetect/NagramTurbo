@@ -426,4 +426,20 @@
     <string name="IgnoreBlockedReplies">Also hide replies to blocked users</string>
     <string name="RemoveMessageTail">Remove message tail</string>
     <string name="BackupThemeData">Backup theme data</string>
+
+    <!-- Step 2: ported verbatim from NagramX (deferred strings, STEP1 §6). -->
+    <string name="AppIconDarkGreen">Dark Green</string>
+    <string name="AppIconNeon">Neon</string>
+    <string name="IgnoreUnreadCount">Hide Unread Counter</string>
+    <string name="Nagram" translatable="false">Nagram</string>
+    <string name="CenterActionBarTitleType">Use Centered Title</string>
+    <string name="DisableChannelMuteButton">Hide Bottom Bar in Channels</string>
+    <string name="RegexFiltersSharedHeader">Shared Filters</string>
+    <string name="RegexFiltersSubMenuDescription">You can choose to exclude Shared Filters for this chat.</string>
+    <string name="RegexFiltersChatHeader">Chat Filters</string>
+    <string name="ActionBarButtons">Action Bar Buttons</string>
+    <string name="VideoPlayerDecoder">Video Decoder</string>
+    <string name="VideoPlayerDecoderPreferSW">Prefer SW</string>
+    <string name="VideoPlayerDecoderHardware">HW Only</string>
+    <string name="VideoPlayerDecoderPreferHW">Prefer HW</string>
 </resources>

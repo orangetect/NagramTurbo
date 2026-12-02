@@ -22,6 +22,7 @@ import org.telegram.ui.Cells.*;
 import java.util.Locale;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.utils.AyuGhostUtils;
 
 public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
@@ -39,6 +40,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
     private int ghostDividerRow;
     private int DrawerHeaderRow;
     private int showGhostToggleInDrawerRow;
+    private int showGhostModeStatusRow;
     private boolean ghostModeMenuExpanded;
 
     @Override
@@ -64,6 +66,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
         ghostDividerRow = addRow();
         DrawerHeaderRow = addRow();
         showGhostToggleInDrawerRow = addRow();
+        showGhostModeStatusRow = addRow();
     }
 
     @Override
@@ -104,23 +107,28 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
                 listAdapter.notifyItemRangeRemoved(GhostModeTitleRow + 1, 5);
             }
         } else if (position == sendReadMessagePacketsRow) {
+            if (!view.isEnabled()) return;
             NekoConfig.putBoolean("sendReadMessagePackets", NekoConfig.sendReadMessagePackets ^= true);
             ((CheckBoxCell) view).setChecked(NekoConfig.sendReadMessagePackets, true);
             AyuGhostUtils.setAllowReadPacket(false, -1);
             updateGhostViews();
         } else if (position == sendOnlinePacketsRow) {
+            if (!view.isEnabled()) return;
             NekoConfig.putBoolean("sendOnlinePackets", NekoConfig.sendOnlinePackets ^= true);
             ((CheckBoxCell) view).setChecked(NekoConfig.sendOnlinePackets, true);
             updateGhostViews();
         } else if (position == sendUploadProgressRow) {
+            if (!view.isEnabled()) return;
             NekoConfig.putBoolean("sendUploadProgress", NekoConfig.sendUploadProgress ^= true);
             ((CheckBoxCell) view).setChecked(NekoConfig.sendUploadProgress, true);
             updateGhostViews();
         } else if (position == sendReadStoryPacketsRow) {
+            if (!view.isEnabled()) return;
             NekoConfig.putBoolean("sendReadStoryPackets", NekoConfig.sendReadStoryPackets ^= true);
             ((CheckBoxCell) view).setChecked(NekoConfig.sendReadStoryPackets, true);
             updateGhostViews();
         } else if (position == sendOfflineAfterOnlineRow) {
+            if (!view.isEnabled()) return;
             NekoConfig.putBoolean("sendOfflineAfterOnline", NekoConfig.sendOfflineAfterOnline ^= true);
             ((CheckBoxCell) view).setChecked(NekoConfig.sendOfflineAfterOnline, true);
             updateGhostViews();
@@ -133,7 +141,53 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             ((TextCheckCell) view).setChecked(NekoConfig.showGhostToggleInDrawer);
 
             NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+        } else if (position == showGhostModeStatusRow) {
+            NekoConfig.showGhostModeStatus.toggleConfigBool();
+            ((TextCheckCell) view).setChecked(NekoConfig.showGhostModeStatus.Bool());
+            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
         }
+    }
+
+    // Step 2 (X feature): long-press one of the 5 ghost essentials to lock it.
+    // A locked item is not flipped by taps here nor by the master ghost toggle
+    // (NekoConfig.setGhostMode skips locked items). At most 4 of the 5 may be
+    // locked at once, so the master toggle can always change something.
+    @Override
+    protected boolean onItemLongClick(View view, int position, float x, float y) {
+        ConfigItem lockedItem = null;
+        if (position == sendReadMessagePacketsRow) {
+            lockedItem = NekoConfig.sendReadMessagePacketsLocked;
+        } else if (position == sendReadStoryPacketsRow) {
+            lockedItem = NekoConfig.sendReadStoriesPacketsLocked;
+        } else if (position == sendOnlinePacketsRow) {
+            lockedItem = NekoConfig.sendOnlinePacketsLocked;
+        } else if (position == sendUploadProgressRow) {
+            lockedItem = NekoConfig.sendUploadProgressLocked;
+        } else if (position == sendOfflineAfterOnlineRow) {
+            lockedItem = NekoConfig.sendOfflinePacketAfterOnlineLocked;
+        }
+        if (lockedItem != null) {
+            boolean currentLocked = lockedItem.Bool();
+            if (!currentLocked && getGhostModeLockedCount() >= 4) {
+                AndroidUtilities.shakeViewSpring(view, -4);
+                return true;
+            }
+            lockedItem.setConfigBool(!currentLocked);
+            view.setEnabled(currentLocked);
+            listAdapter.notifyItemChanged(GhostModeTitleRow, PARTIAL);
+            return true;
+        }
+        return super.onItemLongClick(view, position, x, y);
+    }
+
+    private int getGhostModeLockedCount() {
+        int count = 0;
+        if (NekoConfig.sendReadMessagePacketsLocked.Bool()) count++;
+        if (NekoConfig.sendReadStoriesPacketsLocked.Bool()) count++;
+        if (NekoConfig.sendOnlinePacketsLocked.Bool()) count++;
+        if (NekoConfig.sendUploadProgressLocked.Bool()) count++;
+        if (NekoConfig.sendOfflinePacketAfterOnlineLocked.Bool()) count++;
+        return count;
     }
 
     @Override
@@ -163,6 +217,15 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
         }
 
         @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            int type = holder.getItemViewType();
+            if (type == TYPE_CHECKBOX2) {
+                return holder.itemView.isEnabled();
+            }
+            return type == TYPE_CHECK || type == TYPE_CHECK2;
+        }
+
+        @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload, boolean divider) {
             switch (holder.getItemViewType()) {
                 case TYPE_SHADOW:
@@ -184,6 +247,8 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
                         textCheckCell.setTextAndCheck(LocaleController.getString(R.string.MarkReadAfterAction), NekoConfig.markReadAfterSend, divider);
                     } else if (position == showGhostToggleInDrawerRow) {
                         textCheckCell.setTextAndCheck(LocaleController.getString(R.string.GhostMode), NekoConfig.showGhostToggleInDrawer, divider);
+                    } else if (position == showGhostModeStatusRow) {
+                        textCheckCell.setTextAndCheck(LocaleController.getString(R.string.GhostModeStatusIndicator), NekoConfig.showGhostModeStatus.Bool(), divider);
                     }
                     break;
                 case TYPE_CHECK2:
@@ -212,6 +277,17 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
                     } else if (position == sendOfflineAfterOnlineRow) {
                         checkBoxCell.setText(LocaleController.getString(R.string.SendOfflinePacketAfterOnline), "", NekoConfig.sendOfflineAfterOnline, divider, true);
                     }
+                    if (position == sendReadMessagePacketsRow) {
+                        checkBoxCell.setEnabled(!NekoConfig.sendReadMessagePacketsLocked.Bool());
+                    } else if (position == sendOnlinePacketsRow) {
+                        checkBoxCell.setEnabled(!NekoConfig.sendOnlinePacketsLocked.Bool());
+                    } else if (position == sendUploadProgressRow) {
+                        checkBoxCell.setEnabled(!NekoConfig.sendUploadProgressLocked.Bool());
+                    } else if (position == sendReadStoryPacketsRow) {
+                        checkBoxCell.setEnabled(!NekoConfig.sendReadStoriesPacketsLocked.Bool());
+                    } else if (position == sendOfflineAfterOnlineRow) {
+                        checkBoxCell.setEnabled(!NekoConfig.sendOfflinePacketAfterOnlineLocked.Bool());
+                    }
                     checkBoxCell.setPad(1);
                     break;
             }
@@ -231,7 +307,7 @@ public class NekoGhostModeActivity extends BaseNekoSettingsActivity {
             if (position >= sendReadMessagePacketsRow && position <= sendOfflineAfterOnlineRow) {
                 return TYPE_CHECKBOX2;
             }
-            if (position == markReadAfterSendRow || position == showGhostToggleInDrawerRow) {
+            if (position == markReadAfterSendRow || position == showGhostToggleInDrawerRow || position == showGhostModeStatusRow) {
                 return TYPE_CHECK;
             }
             return super.getItemViewType(position);

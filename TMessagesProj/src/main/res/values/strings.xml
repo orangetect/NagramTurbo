@@ -11943,4 +11943,22 @@
     <string name="SpeechToTextLiveCaptions">Live Captions</string>
     <string name="SpeechToTextLiveCaptionsOn">Enabled</string>
     <string name="SpeechToTextLiveCaptionsOff">Disabled</string>
+
+    <!-- Step 2: ported verbatim from NagramX (deferred strings, STEP1 §6). -->
+    <string name="UseProxyForCalls">Use proxy for calls</string>
+    <string name="UseProxyForCallsInfo">Proxy servers may degrade the quality of your calls.</string>
+    <string name="NoPlacesFoundInfo">There are no matches with **%1$s** near you.</string>
+    <string name="NearbyVenue">Or choose a venue</string>
+    <string name="TapToSendLocation">Tap to send this location</string>
+    <string name="PlacesInThisArea">Places in this area</string>
+    <string name="QuickReplyDefault1">Can\'t talk now. What\'s up?</string>
+    <string name="QuickReplyDefault2">I\'ll call you right back.</string>
+    <string name="QuickReplyDefault3">I\'ll call you later.</string>
+    <string name="QuickReplyDefault4">Can\'t talk now. Call me later?</string>
+    <string name="SearchEngine8Name">reserved</string>
+    <string name="SearchEngine8SearchURL">reserved</string>
+    <string name="SearchEngine8AutocompleteURL">reserved</string>
+    <string name="SearchEngine8PrivacyPolicyURL">reserved</string>
+    <string name="TONBalanceTitle">TON Balance</string>
+    <string name="TONBalanceText">Offer TON to submit post suggestions to channels on Telegram</string>
 </resources>
