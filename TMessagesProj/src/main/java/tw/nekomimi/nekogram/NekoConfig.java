@@ -370,6 +370,7 @@ public class NekoConfig {
     }
     public static void toggleGhostMode() {
         setGhostMode(!isGhostModeActive());
+        com.radolyn.ayugram.utils.AyuGhostUtils.performStatusRequest();
     }
     public static boolean isGhostModeActive() {
         return !sendReadMessagePackets

@@ -36,6 +36,7 @@ import org.telegram.messenger.BaseController;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.CaptchaController;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.EmuDetector;
 import org.telegram.messenger.FileLoadOperation;
 import org.telegram.messenger.FileLoader;
@@ -86,6 +87,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import javax.net.ssl.SSLException;
 
 import cn.hutool.core.util.StrUtil;
+import com.radolyn.ayugram.utils.AyuGhostPreferences;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.utils.AyuGhostUtils;
@@ -352,17 +354,53 @@ public class ConnectionsManager extends BaseController {
         if (!NekoConfig.sendUploadProgress &&
                 (object instanceof TLRPC.TL_messages_setTyping ||
                         object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
-            return false;
+            long dialogId = ayuGhostGetDialogId(object);
+            if (dialogId >= 0 && !AyuGhostPreferences.getGhostModeReadExclusion(dialogId)) {
+                return false;
+            }
         }
         // --- 不发送已读消息 ---
         if (!NekoConfig.sendReadMessagePackets && !AyuGhostUtils.getAllowReadPacket() &&
                 (object instanceof TLRPC.TL_messages_readHistory ||
                         object instanceof TLRPC.TL_messages_readMessageContents ||
                         object instanceof TLRPC.TL_channels_readHistory ||
-                        object instanceof TLRPC.TL_channels_readMessageContents)) {
-            return false;
+                        object instanceof TLRPC.TL_channels_readMessageContents ||
+                        object instanceof TLRPC.TL_messages_readEncryptedHistory ||
+                        object instanceof TLRPC.TL_messages_readDiscussion ||
+                        object instanceof TLRPC.TL_messages_getMessagesViews)) {
+            long dialogId = ayuGhostGetDialogId(object);
+            if (dialogId >= 0 && !AyuGhostPreferences.getGhostModeReadExclusion(dialogId)) {
+                return false;
+            }
         }
         return true;
+    }
+
+    // --- AyuGram: 从请求中提取 dialogId（用于按聊天排除幽灵模式）---
+    // 返回 -1 表示该请求不是已读请求（如 getMessagesViews 且 increment=false），不应拦截
+    private long ayuGhostGetDialogId(TLObject object) {
+        if (object instanceof TLRPC.TL_messages_setTyping) {
+            return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_setTyping) object).peer);
+        } else if (object instanceof TLRPC.TL_messages_setEncryptedTyping) {
+            return DialogObject.makeEncryptedDialogId(((TLRPC.TL_messages_setEncryptedTyping) object).peer.chat_id);
+        } else if (object instanceof TLRPC.TL_messages_readHistory) {
+            return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_readHistory) object).peer);
+        } else if (object instanceof TLRPC.TL_messages_readMessageContents) {
+            return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_readMessageContents) object).peer);
+        } else if (object instanceof TLRPC.TL_channels_readHistory) {
+            return -((TLRPC.TL_channels_readHistory) object).channel.channel_id;
+        } else if (object instanceof TLRPC.TL_channels_readMessageContents) {
+            return -((TLRPC.TL_channels_readMessageContents) object).channel.channel_id;
+        } else if (object instanceof TLRPC.TL_messages_readEncryptedHistory) {
+            return DialogObject.makeEncryptedDialogId(((TLRPC.TL_messages_readEncryptedHistory) object).peer.chat_id);
+        } else if (object instanceof TLRPC.TL_messages_readDiscussion) {
+            return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_readDiscussion) object).peer);
+        } else if (object instanceof TLRPC.TL_messages_getMessagesViews) {
+            if (((TLRPC.TL_messages_getMessagesViews) object).increment) {
+                return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_getMessagesViews) object).peer);
+            }
+        }
+        return -1;
     }
 
     private RequestDelegate ayuGhostApplyCallbackHooks(TLObject object, RequestDelegate onComplete) {
