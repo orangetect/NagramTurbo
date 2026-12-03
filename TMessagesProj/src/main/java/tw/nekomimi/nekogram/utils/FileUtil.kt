@@ -230,6 +230,18 @@ object FileUtil {
 
                 }
 
+                if (execFile.isFile) {
+
+                    if (!execFile.canExecute()) {
+
+                        execFile.setExecutable(true)
+
+                    }
+
+                    return execFile
+
+                }
+
                 error("library not found ${execFile.name}")
 
             }
