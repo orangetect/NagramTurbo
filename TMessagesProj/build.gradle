@@ -110,7 +110,7 @@ if (nativeTarget == null) nativeTarget = ""
 def isWindows = System.getProperties().getProperty("os.name").toUpperCase().indexOf("WINDOWS") != -1
 
 android {
-    compileSdkVersion 37
+    compileSdkVersion 36
     buildToolsVersion '36.0.0'
     ndkVersion rootProject.ext.ndkVersion // 27.2.12479018
 
@@ -435,7 +435,7 @@ dependencies {
     annotationProcessor 'androidx.room:room-compiler:2.8.4'
     // Step 2: translator library from Nekogram, needed by the ported
     // RealMicrosoftTranslator (same dependency NagramX used).
-    implementation 'app.nekogram.translator:translator:1.6.1'
+    implementation 'app.nekogram.translator:translator:1.6.0'
     // add for copy webm and tgs to gif
     implementation "com.airbnb.android:lottie:6.4.1"
     // add for passkeys
