@@ -431,8 +431,12 @@ dependencies {
     // add for up
     implementation 'org.unifiedpush.android:connector:3.1.2'
     // add for save deleted messages (ported from NagramX, Step 1: AyuGram Room DB)
+    // NOTE: must be kapt, not annotationProcessor — this project runs kapt
+    // (ObjectBox), and javac annotationProcessor deps are ignored by kapt
+    // (build log: "'annotationProcessor' dependencies won't be recognized
+    // as kapt annotation processors"), so Room never generated AyuDatabase_Impl.
     implementation 'androidx.room:room-runtime:2.8.4'
-    annotationProcessor 'androidx.room:room-compiler:2.8.4'
+    kapt 'androidx.room:room-compiler:2.8.4'
     // Step 2: translator library from Nekogram, needed by the ported
     // RealMicrosoftTranslator (same dependency NagramX used).
     implementation 'app.nekogram.translator:translator:1.6.0'
