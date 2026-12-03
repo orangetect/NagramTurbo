@@ -79,8 +79,11 @@ import me.vkryl.core.BitwiseUtils;
 
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
+import com.radolyn.ayugram.messages.AyuMessagesController;
+import com.radolyn.ayugram.messages.AyuSavePreferences;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.database.ObjectBoxKt;
+import xyz.nextalone.nagram.NaConfig;
 
 public class MessagesStorage extends BaseController {
 
@@ -4961,6 +4964,13 @@ public class MessagesStorage extends BaseController {
                             if (!addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, true)) {
                                 continue;
                             } else {
+                                // --- AyuGram hook
+                                if (NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
+                                    var prefs = new AyuSavePreferences(message, currentAccount);
+                                    prefs.setDialogId(dialogId);
+                                    AyuMessagesController.getInstance().onMessageEditedForce(prefs);
+                                }
+                                // --- AyuGram hook
                                 if (message.media.document != null) {
                                     message.media.document = new TLRPC.TL_documentEmpty();
                                 } else if (message.media.photo != null) {
@@ -16661,6 +16671,17 @@ public class MessagesStorage extends BaseController {
                                     if (oldMessage.out && !message.out) {
                                         message.out = oldMessage.out;
                                     }
+                                    // --- AyuGram hook
+                                    if (message.from_id != null) {
+                                        if (!oldMessage.message.equals(message.message) || !sameMedia) {
+                                            if (NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
+                                                var prefs = new AyuSavePreferences(oldMessage, currentAccount);
+                                                prefs.setDialogId(dialogId);
+                                                AyuMessagesController.getInstance().onMessageEdited(prefs, message);
+                                            }
+                                        }
+                                    }
+                                    // --- AyuGram hook
                                     if (!sameMedia) {
                                         addFilesToDelete(oldMessage, filesToDelete, idsToDelete, namesToDelete, false);
                                     }
