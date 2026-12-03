@@ -58,7 +58,9 @@ public class ReactionsContainerPreviewCell extends LinearLayout {
 
         });
         tagSelector.setPadding(dp(4), dp(24), dp(4), dp(24));
-        tagSelector.setShowExpandableReactions(true);
+        // NOTE: N 13.3.1 removed ReactionsContainerLayout.setShowExpandableReactions(boolean);
+        // the flag is now computed internally in setMessage() and cannot be forced from outside,
+        // so the preview no longer forces the expandable-reactions button to show.
         tagSelector.setTop(false);
         tagSelector.setClipChildren(false);
         tagSelector.setClipToPadding(false);

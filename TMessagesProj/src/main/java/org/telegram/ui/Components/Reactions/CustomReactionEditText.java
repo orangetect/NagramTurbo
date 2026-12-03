@@ -42,6 +42,14 @@ public class CustomReactionEditText extends EditTextCaption implements Theme.Col
         }
     }
 
+    // Ported from NagramX: 4-arg overload used by the reactions settings UI.
+    public CustomReactionEditText(Context context, Theme.ResourcesProvider resourcesProvider, int maxLength, boolean needBackground) {
+        this(context, resourcesProvider, maxLength);
+        if (needBackground) {
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        }
+    }
+
     public CustomReactionEditText(Context context, Theme.ResourcesProvider resourcesProvider, int maxLength) {
         super(context, resourcesProvider);
         this.resourcesProvider = resourcesProvider;

@@ -13,7 +13,6 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
@@ -30,6 +29,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.recyclerview.widget.RecyclerView;
 
+import me.vkryl.core.BitwiseUtils;
+
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
@@ -42,7 +43,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.browser.Browser;
-import org.telegram.messenger.utils.RectFMergeBounding;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_keyboard;
@@ -51,6 +51,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Cells.ChatMessageTransitionParams;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
@@ -63,6 +64,8 @@ import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.ViewGroupPartRenderer;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
+import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.positions.GlassPositionsArray;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceBitmap;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
@@ -174,6 +177,11 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
             actionBarDrawableFactory.setLiquidGlassEffectAllowed(liquidGlassEnabled);
             setupContentGlassSource(container, listView, contentGlassSource, contentGlassNoiseSuppressor, liquidGlassEnabled ? dp(8) : dp(48));
         }
+        // N 13.3.1: glass drawables must be registered with the fragment's GlassEngine for
+        // GlassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged() to see them
+        // (cf. ChatActivity, which sets the engine on every glass drawable factory).
+        wallpaperDrawableFactory.setGlassEngine(glassEngine);
+        actionBarDrawableFactory.setGlassEngine(glassEngine);
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
         actionBar.setOccupyStatusBar(!AndroidUtilities.isTablet());
@@ -204,7 +212,15 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 updater.requestUpdate();
             }
         });
-        source.setOnDrawablesRelativePositionChangeListener(updater::requestUpdate);
+        // N 13.3.1: GlassSourceRenderNode no longer reports drawable position changes itself;
+        // positions are tracked centrally by GlassEngine (cf. ChatActivity.invalidateBlurCaptures,
+        // which registers exactly this listener on its engine).
+        glassEngine.setGlassInvalidationListener(flags -> {
+            if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)) {
+                updater.requestUpdate();
+            }
+        });
+        glassEngine.addNoiseSuppressor(noiseSuppressor);
         updater.requestUpdate();
     }
 
@@ -215,8 +231,6 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
         private final GlassSourceRenderNode source;
         private final DownscaleScrollableNoiseSuppressor noiseSuppressor;
         private final int capturePadding;
-        private final ArrayList<RectF> positions = new ArrayList<>();
-        private final ArrayList<RectF> positionsMerged = new ArrayList<>();
         private final IBlur3Capture capture;
         private boolean updateScheduled;
 
@@ -243,9 +257,11 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
             if (container.getWidth() == 0 || container.getHeight() == 0) {
                 return;
             }
-            int count = source.getVisiblePositions(positions, 0, capturePadding);
-            count = RectFMergeBounding.mergeOverlapping(positions, count, positionsMerged);
-            noiseSuppressor.setupRenderNodes(positionsMerged, count);
+            // N 13.3.1: the per-source getVisiblePositions API is gone; merged visible positions
+            // of all glass drawables come from GlassEngine (cf. ChatActivity.invalidateBlurCaptures).
+            GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
+            glassPositionsArray.outset(capturePadding, capturePadding);
+            noiseSuppressor.setupRenderNodes(glassPositionsArray);
             if (noiseSuppressor.invalidateResultRenderNodes(capture, container.getWidth(), container.getHeight())) {
                 source.invalidateDisplayListForDrawables();
                 actionBar.invalidate();
@@ -511,7 +527,7 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                     if (which == 0) {
                         AndroidUtilities.addToClipboard(button.getText());
                     } else if (which == 1) {
-                        AndroidUtilities.addToClipboard(MessageHelper.getTextOrBase64(data));
+                        AndroidUtilities.addToClipboard(tw.nekomimi.nekogram.ui.MessageHelper.getTextOrBase64(data));
                     } else if (which == 2) {
                         AndroidUtilities.addToClipboard(query);
                     } else if (which == 3) {
@@ -568,11 +584,12 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
             prepareMessageCellForSnapshot(messageCell);
             final Bitmap snapshotBefore = shouldCaptureSnapshot(messageCell) ? captureCellSnapshot(messageCell) : null;
 
-            getTranslateController().removeAsTranslatingItem(messageObject);
-            getTranslateController().removeAsManualTranslate(messageObject);
-            messageObject.messageOwner.translated = false;
+            // N 13.3.1: no add/remove translating/manual sets on TranslateController
+            // (see below); a locally produced translation is tracked by
+            // MessageObject.translatedLocally instead (cf. parts/MessageTrans.markTranslatedLocally).
             messageObject.messageOwner.translatedPoll = null;
             messageObject.messageOwner.translatedToLanguage = null;
+            messageObject.translatedLocally = false;
             messageObject.translated = false;
 
             updateMessageCellAnimated(messageCell, messageObject, snapshotBefore);
@@ -584,16 +601,15 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
             return;
         }
 
-        if (messageObject.messageOwner.translated) {
+        // N 13.3.1: TLRPC.TL_message has no `translated` flag (X-only); a locally produced
+        // translation is tracked by MessageObject.translatedLocally + translatedText instead.
+        if (messageObject.translatedLocally && messageObject.messageOwner.translatedText != null) {
             prepareMessageCellForSnapshot(messageCell);
             final Bitmap snapshotBefore = shouldCaptureSnapshot(messageCell) ? captureCellSnapshot(messageCell) : null;
 
-            getTranslateController().removeAsTranslatingItem(messageObject);
-            getTranslateController().removeAsManualTranslate(messageObject);
-            messageObject.messageOwner.translated = false;
-            messageObject.messageOwner.translatedMessage = null;
             messageObject.messageOwner.translatedText = null;
             messageObject.messageOwner.translatedToLanguage = null;
+            messageObject.translatedLocally = false;
             messageObject.translated = false;
             messageObject.caption = null;
             messageObject.applyNewText(originalText);
@@ -622,8 +638,11 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
 
         int mode = NaConfig.INSTANCE.getTranslatorMode().Int();
 
-        getTranslateController().addAsTranslatingItem(messageObject);
-        getTranslateController().addAsManualTranslate(messageObject);
+        // N 13.3.1: TranslateController has no public addAsTranslatingItem /
+        // addAsManualTranslate (X-only). Its in-progress set (loadingTranslations) is
+        // private and fed only by its own requests, so a third-party translation cannot
+        // mark itself in-progress; the manual state is recorded on success below via
+        // MessageObject.translatedLocally instead.
         messageCell.invalidate();
 
         // Step 2: N 13.x Translator.translate(to, query, TranslateCallBack)
@@ -638,7 +657,6 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 if (messageCell.getMessageObject() != messageObject) {
                     return;
                 }
-                getTranslateController().removeAsTranslatingItem(messageObject);
 
                 String translatedText = translation;
                 if (TextUtils.isEmpty(translatedText)) {
@@ -652,16 +670,20 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 boolean keepOriginal = mode == 1 || mode == 2;
                 TLRPC.TL_textWithEntities translatedEntities = new TLRPC.TL_textWithEntities();
                 translatedEntities.text = translatedText;
-                messageObject.messageOwner.translated = true;
                 messageObject.messageOwner.translatedToLanguage = TranslatorKt.getLocale2code(resolvedTargetLocale).toLowerCase(Locale.getDefault());
                 messageObject.messageOwner.translatedText = translatedEntities;
+                // N 13.3.1: TLRPC.TL_message has no `translated` / `translatedMessage` fields
+                // (X-only); store the translation in the official translatedText field and flag
+                // it as locally produced so MessageObject.updateTranslation() keeps showing it
+                // regardless of the dialog-wide setting (cf. parts/MessageTrans.markTranslatedLocally).
+                // The combined original+translation display is still applied directly below via
+                // applyNewText, as before; translatedMessage itself has no N equivalent.
+                messageObject.translatedLocally = true;
                 if (keepOriginal) {
                     String finalMessageText = originalText + "\n\n--------\n\n" + translatedText;
-                    messageObject.messageOwner.translatedMessage = finalMessageText;
                     messageObject.translated = false;
                     messageObject.applyNewText(finalMessageText);
                 } else {
-                    messageObject.messageOwner.translatedMessage = translatedText;
                     messageObject.translated = true;
                     messageObject.applyNewText(translatedText);
                 }
@@ -676,8 +698,9 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
                 if (messageCell.getMessageObject() != messageObject) {
                     return;
                 }
-                getTranslateController().removeAsTranslatingItem(messageObject);
-                getTranslateController().removeAsManualTranslate(messageObject);
+                // N 13.3.1: no removeAsTranslatingItem / removeAsManualTranslate on
+                // TranslateController (X-only); nothing was marked at request start, and
+                // translatedLocally is only set on success, so there is nothing to clear.
                 messageCell.invalidate();
                 if (getParentActivity() != null) {
                     AlertUtil.showTransFailedDialog(getParentActivity(), unsupported, message, () -> toggleOrTranslate(messageCell, messageObject, resolvedTargetLocale));
@@ -1088,7 +1111,9 @@ public abstract class NekoDelegateFragment extends BaseFragment implements Notif
     }
 
     private void animateCellChange(@NonNull ChatMessageCell messageCell) {
-        ChatMessageCell.TransitionParams params = messageCell.getTransitionParams();
+        // N 13.3.1: ChatMessageCell.TransitionParams is now the top-level
+        // org.telegram.ui.Cells.ChatMessageTransitionParams (getTransitionParams() return type).
+        ChatMessageTransitionParams params = messageCell.getTransitionParams();
         if (!params.supportChangeAnimation()) {
             return;
         }

@@ -588,7 +588,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    private void setVisibleReactionsList(List<ReactionsLayoutInBubble.VisibleReaction> visibleReactionsList, boolean animated) {
+    public void setVisibleReactionsList(List<ReactionsLayoutInBubble.VisibleReaction> visibleReactionsList, boolean animated) {
         this.visibleReactionsList.clear();
         if (showCustomEmojiReaction()) {
             int i = 0;
@@ -1539,6 +1539,30 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             animator.setInterpolator(new OvershootInterpolator(0.5f));
         } else {
             animator = ObjectAnimator.ofFloat(this, ReactionsContainerLayout.TRANSITION_PROGRESS_VALUE, 0f, 1f).setDuration(250);
+            animator.setInterpolator(new OvershootInterpolator(0.5f));
+        }
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                super.onAnimationEnd(animation);
+                notificationsLocker.unlock();
+            }
+        });
+        animator.start();
+    }
+
+    // Ported from NagramX: N 13.3.1 only has startEnterAnimation; the
+    // reactions preview in settings closes with this reverse animation.
+    public void startCloseAnimation() {
+        setTransitionProgress(0);
+        setAlpha(1f);
+        notificationsLocker.lock();
+        ObjectAnimator animator;
+        if (allowSmoothEnterTransition()) {
+            animator = ObjectAnimator.ofFloat(this, ReactionsContainerLayout.TRANSITION_PROGRESS_VALUE, 1f, 0f).setDuration(250);
+            animator.setInterpolator(new OvershootInterpolator(0.5f));
+        } else {
+            animator = ObjectAnimator.ofFloat(this, ReactionsContainerLayout.TRANSITION_PROGRESS_VALUE, 1f, 0f).setDuration(250);
             animator.setInterpolator(new OvershootInterpolator(0.5f));
         }
         animator.addListener(new AnimatorListenerAdapter() {

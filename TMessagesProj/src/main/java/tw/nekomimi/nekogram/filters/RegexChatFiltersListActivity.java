@@ -122,7 +122,7 @@ public class RegexChatFiltersListActivity extends BaseNekoSettingsActivity {
         }
 
         @Override
-        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload) {
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean payload, boolean divider) {
             switch (holder.getItemViewType()) {
                 case TYPE_HEADER:
                     if (position == headerRow) {

@@ -622,7 +622,7 @@ public class BookmarksActivity extends NekoDelegateFragment {
 
         String textToTranslate = msg.messageOwner != null ? msg.messageOwner.message : null;
         if (!TextUtils.isEmpty(textToTranslate) || msg.isPoll()) {
-            boolean translated = msg.messageOwner != null && (msg.messageOwner.translated || msg.messageOwner.translatedPoll != null);
+            boolean translated = msg.messageOwner != null && (msg.translated || msg.messageOwner.translatedPoll != null);
             items.add(getString(translated ? R.string.HideTranslation : R.string.Translate));
             icons.add(LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate);
             options.add(OPTION_TRANSLATE);
@@ -706,7 +706,7 @@ public class BookmarksActivity extends NekoDelegateFragment {
                         }
                     }
                     if (!TextUtils.isEmpty(path)) {
-                        MediaController.saveFile(msg, path, getParentActivity(), msg.isVideo() ? 1 : 0, null, null, uri -> {
+                        MediaController.saveFile(path, getParentActivity(), msg.isVideo() ? 1 : 0, null, null, uri -> {
                             if (getParentActivity() != null) {
                                 BulletinFactory.of(this).createDownloadBulletin(
                                         msg.isVideo() ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO,
@@ -739,7 +739,7 @@ public class BookmarksActivity extends NekoDelegateFragment {
             });
             if (option == OPTION_TRANSLATE) {
                 cell.setOnLongClickListener(v1 -> {
-                    if (msg.messageOwner != null && (msg.messageOwner.translated || msg.messageOwner.translatedPoll != null)) {
+                    if (msg.messageOwner != null && (msg.translated || msg.messageOwner.translatedPoll != null)) {
                         return true;
                     }
                     Translator.showTargetLangSelect(cell, false, false, (locale) -> {

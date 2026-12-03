@@ -248,6 +248,10 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         addJsonSection("User Full JSON", userInfo);
     }
 
+    public MessageDetailsActivity(MessageObject messageObject, MessageObject.GroupedMessages messageGroup) {
+        this(messageObject);
+    }
+
     public MessageDetailsActivity(MessageObject messageObject) {
         this.messageObject = messageObject;
         this.chat = null;

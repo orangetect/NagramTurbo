@@ -25,6 +25,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -50,8 +51,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import tw.nekomimi.nekogram.NekoConfig;
-import tw.nekomimi.nekogram.helpers.MessageHelper;
 import xyz.nextalone.nagram.NaConfig;
+
+import com.radolyn.ayugram.proprietary.AyuMessageUtils;
 
 public class AndroidUtil {
 
@@ -229,7 +231,36 @@ public class AndroidUtil {
 
     public static boolean openForView(MessageObject message, Activity activity, Theme.ResourcesProvider resourcesProvider) {
         File f = null;
-        String path = MessageHelper.getPathToMessage(message);
+        // N 13.3.1 has no MessageHelper.getPathToMessage(); resolve the path the way
+        // N's ui/MessageHelper.saveStickerToGallery does: attachPath first, then
+        // FileLoader.getPathToMessage, plus X's fallback search for saved deleted media.
+        String path = message.messageOwner.attachPath;
+        if (!TextUtils.isEmpty(path)) {
+            File attachFile = new File(path);
+            if (!attachFile.exists()) {
+                path = null;
+            }
+        }
+        if (TextUtils.isEmpty(path)) {
+            path = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner).toString();
+            File file = new File(path);
+            if (!file.exists() || file.getAbsolutePath().endsWith("/cache")) {
+                path = null;
+            }
+            if (TextUtils.isEmpty(path) && (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool())) {
+                String fileName = file.getName();
+                if (!TextUtils.isEmpty(fileName)) {
+                    File found = AyuMessageUtils.findExistingFileByBaseNameFast(fileName);
+                    if (found == null || !found.exists()) {
+                        fileName = "ttl_" + message.getDialogId() + "_" + message.getId() + "_" + fileName;
+                        found = AyuMessageUtils.findExistingFileByBaseNameFast(fileName);
+                    }
+                    if (found != null && found.exists()) {
+                        path = found.getAbsolutePath();
+                    }
+                }
+            }
+        }
         if (!TextUtils.isEmpty(path)) {
             f = new File(path);
         }
