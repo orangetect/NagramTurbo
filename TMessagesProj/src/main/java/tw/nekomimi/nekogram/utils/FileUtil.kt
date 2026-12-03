@@ -218,9 +218,9 @@ object FileUtil {
 
                     runCatching {
 
-                        saveNonAsset("lib/$abi/${execFile.name}", execFile)
+                        saveNonAsset("lib/$abi/${execFile.name}", newFile)
 
-                        FileLog.d("lib extracted with default abi$index ($abi): $execFile")
+                        FileLog.d("lib extracted with default abi$index ($abi): $newFile")
 
                     }.onFailure {
 
@@ -230,15 +230,15 @@ object FileUtil {
 
                 }
 
-                if (execFile.isFile) {
+                if (newFile.isFile) {
 
-                    if (!execFile.canExecute()) {
+                    if (!newFile.canExecute()) {
 
-                        execFile.setExecutable(true)
+                        newFile.setExecutable(true)
 
                     }
 
-                    return execFile
+                    return newFile
 
                 }
 
