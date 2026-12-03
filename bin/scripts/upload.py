@@ -1,4 +1,5 @@
 import json
+import os
 from contextlib import suppress
 from pathlib import Path
 from sys import argv
@@ -8,9 +9,15 @@ from apk_version import read_apk_version
 from pyrogram import Client
 from pyrogram.types import InputMediaDocument, Message
 
-api_id = 11535358
-api_hash = "33d372962fadb01df47e6ceed4e33cd6"
-metadata_channel = -1001471208507
+# Telegram API credentials come from the environment (GitHub Secrets
+# NAGRAM_API_ID / NAGRAM_API_HASH holding this project's own credentials).
+# They must never be hardcoded here.
+api_id = int(os.environ["NAGRAM_API_ID"])
+api_hash = os.environ["NAGRAM_API_HASH"]
+metadata_channel = -1005976869292
+# Message ID of the seed #updatetest message in the metadata channel.
+# TODO: update this once the #updatetest seed message has been posted in this
+# channel; the value below is still Nagram's old one and is not valid here.
 metadata_channel_msg_id = 46
 artifacts_path = Path("artifacts")
 
