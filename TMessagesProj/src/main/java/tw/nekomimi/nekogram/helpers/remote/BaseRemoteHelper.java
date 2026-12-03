@@ -19,7 +19,11 @@ import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 
 public abstract class BaseRemoteHelper {
-    public static final int CHANNEL_METADATA_ID = 1471208507;
+    // This project's own release channel (numeric part of -1005976869292).
+    // long: the id exceeds the 32-bit int range.
+    // TODO: CHANNEL_METADATA_NAME is still Nagram's public @username; update it
+    // once this channel's own @username is known.
+    public static final long CHANNEL_METADATA_ID = 5976869292L;
     public static final String CHANNEL_METADATA_NAME = "nagram_remote_metadata";
 
     protected static final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoremoteconfig", Activity.MODE_PRIVATE);
