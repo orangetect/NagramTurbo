@@ -154,6 +154,8 @@ jobs:
       - name: Update metadata
         env:
           HELPER_BOT_TOKEN: ${{ secrets.NAGRAM_HELPER_BOT_TOKEN }}
+          NAGRAM_API_ID: ${{ secrets.NAGRAM_API_ID }}
+          NAGRAM_API_HASH: ${{ secrets.NAGRAM_API_HASH }}
         run: |
           if [ -z "$HELPER_BOT_TOKEN" ]; then
             echo "::notice::NAGRAM_HELPER_BOT_TOKEN is not set, skipping metadata update."
