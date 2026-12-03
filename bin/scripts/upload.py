@@ -16,9 +16,8 @@ api_id = int(os.environ["NAGRAM_API_ID"])
 api_hash = os.environ["NAGRAM_API_HASH"]
 metadata_channel = -1005976869292
 # Message ID of the seed #updatetest message in the metadata channel.
-# TODO: update this once the #updatetest seed message has been posted in this
-# channel; the value below is still Nagram's old one and is not valid here.
-metadata_channel_msg_id = 46
+# Posted in this channel as https://t.me/c/5976869292/5 (message 5).
+metadata_channel_msg_id = 5
 artifacts_path = Path("artifacts")
 
 
