@@ -45,6 +45,7 @@ import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageReceiver;
+import com.radolyn.ayugram.utils.LastSeenHelper;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
@@ -620,6 +621,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     if (timeItem != null && !monoforum) {
                         args.putLong("dialog_id", parentFragment.getDialogId());
                     }
+                    if (!user.bot) LastSeenHelper.saveLastSeenFromLoadedMessages(user.id, UserConfig.getInstance(parentFragment.getCurrentAccount()).getClientUserId(), parentFragment.messages, parentFragment.chatAdapter);
                 }
                 if (UserObject.isBotForum(user)) {
                     args.putLong("topic_id", parentFragment.getTopicId());
