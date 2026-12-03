@@ -188,8 +188,11 @@ android {
         //obtain your own keys at https://core.telegram.org/api/obtaining_api_id
 
         if (properties != null) {
-            appId = properties.getProperty("TELEGRAM_APP_ID") ?: System.getenv("TELEGRAM_APP_ID") ?: appId
-            appHash = properties.getProperty("TELEGRAM_APP_HASH") ?: System.getenv("TELEGRAM_APP_HASH") ?: appHash
+            // Environment wins over local.properties so CI can inject the owner's
+            // own API keys (NAGRAM_API_ID/NAGRAM_API_HASH) without touching the
+            // LOCAL_PROPERTIES secret that also holds the keystore passwords.
+            appId = System.getenv("TELEGRAM_APP_ID") ?: properties.getProperty("TELEGRAM_APP_ID") ?: appId
+            appHash = System.getenv("TELEGRAM_APP_HASH") ?: properties.getProperty("TELEGRAM_APP_HASH") ?: appHash
         }
 
         buildConfigField "String", "BUILD_VERSION_STRING", "\"" + verName + "\""
