@@ -153,8 +153,12 @@ jobs:
       # channel, whatever is posted to the channels below.
       - name: Update metadata
         env:
-          HELPER_BOT_TOKEN: ${{ secrets.HELPER_BOT_TOKEN }}
+          HELPER_BOT_TOKEN: ${{ secrets.NAGRAM_HELPER_BOT_TOKEN }}
         run: |
+          if [ -z "$HELPER_BOT_TOKEN" ]; then
+            echo "::notice::NAGRAM_HELPER_BOT_TOKEN is not set, skipping metadata update."
+            exit 0
+          fi
           python -m pip install -r bin/scripts/requirements.txt
           python bin/scripts/upload.py "$HELPER_BOT_TOKEN"
       - name: Post to channels
@@ -167,7 +171,7 @@ jobs:
           chat-id: ${{ steps.post.outputs.chat }}
           copy-to: ${{ steps.post.outputs.copy }}
           directory: ${{ runner.temp }}/channel
-          title: Nagram
+          title: Nagram Turbo
           version: ${{ steps.post.outputs.version }}
           build: ${{ steps.post.outputs.build }}
           hashtags: android release
@@ -178,4 +182,4 @@ jobs:
             *armeabi-v7a.apk | armeabi-v7a · 旧设备
           # The release is tagged with the version code.
           buttons: |
-            *GitHub Release=${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.post.outputs.build }} | danger:问题反馈=https://t.me/OrIssuesBot | Assets={post}
+            *GitHub Release=${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ steps.post.outputs.build }} | danger:问题反馈=https://github.com/orangetect/NagramTurbo/issues | Assets={post}
