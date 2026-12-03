@@ -4922,7 +4922,8 @@ public class LocaleController {
         for (String asset : new String[] {
                 NamespaceLocalizationUtils.getLocalizationAssetNa(currentLocale),
                 NamespaceLocalizationUtils.getLocalizationAssetNeko(currentLocale),
-                NamespaceLocalizationUtils.getLocalizationAssetNekox(currentLocale)
+                NamespaceLocalizationUtils.getLocalizationAssetNekox(currentLocale),
+                NamespaceLocalizationUtils.getLocalizationAssetNax(currentLocale)
         }) {
             if (asset != null) {
                 builder.addResLocalization(ApplicationLoader.applicationContext, asset);
