@@ -85,7 +85,7 @@ import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.MessageHelper;
+import tw.nekomimi.nekogram.helpers.MessageHelper;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
