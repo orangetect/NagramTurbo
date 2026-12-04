@@ -63,24 +63,15 @@ jobs:
           else
             echo "KEYSTORE_BASE64 not set, using repo keystore"
           fi
-      - name: Free disk space & add 8GB swap
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/25* /usr/local/lib/android/sdk/ndk/26* || true
-          sudo swapoff -a || true
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          free -h
       - name: Release Build
         run: |
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           export SENTRY_AUTH_TOKEN="${{ secrets.SENTRY_AUTH_TOKEN }}"
-          ./gradlew TMessagesProj:assembleRelease --build-cache --no-configuration-cache --no-daemon --max-workers=2 -x lintVitalAnalyzeRelease
+          ./gradlew TMessagesProj:assembleRelease --build-cache --no-configuration-cache
 
-          APK=$(find TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk' | head -n 1)
-          APK=$(dirname "$APK")
-          echo "APK=$APK" >> "$GITHUB_ENV"
+          APK=$(find TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk')
+          APK=$(dirname $APK)
+          echo "APK=$APK" >> $GITHUB_ENV
       - name: Upload gradle.properties
         uses: actions/upload-artifact@v7
         with:
