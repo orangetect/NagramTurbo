@@ -369,8 +369,10 @@ public class NekoConfig {
         preferences.edit().putBoolean(key, value).apply();
     }
     public static void toggleGhostMode() {
-        setGhostMode(!isGhostModeActive());
-        com.radolyn.ayugram.utils.AyuGhostUtils.performStatusRequest();
+        boolean newState = !isGhostModeActive();
+        setGhostMode(newState);
+        boolean sendOnlineNow = !newState && !sendOfflinePacketAfterOnlineLocked.Bool() && sendOfflineAfterOnline;
+        com.radolyn.ayugram.utils.AyuGhostUtils.performStatusRequest(sendOnlineNow);
     }
     public static boolean isGhostModeActive() {
         return !sendReadMessagePackets

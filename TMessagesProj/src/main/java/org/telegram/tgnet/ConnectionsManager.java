@@ -368,6 +368,12 @@ public class ConnectionsManager extends BaseController {
                         object instanceof TLRPC.TL_messages_readEncryptedHistory ||
                         object instanceof TLRPC.TL_messages_readDiscussion ||
                         object instanceof TLRPC.TL_messages_getMessagesViews)) {
+            // TL_messages_readMessageContents has no peer field, so no per-chat
+            // exclusion is possible for it; block it outright when ghost
+            // read-blocking is on (it is a read receipt for message contents).
+            if (object instanceof TLRPC.TL_messages_readMessageContents) {
+                return false;
+            }
             long dialogId = ayuGhostGetDialogId(object);
             if (dialogId >= 0 && !AyuGhostPreferences.getGhostModeReadExclusion(dialogId)) {
                 return false;
@@ -385,8 +391,6 @@ public class ConnectionsManager extends BaseController {
             return DialogObject.makeEncryptedDialogId(((TLRPC.TL_messages_setEncryptedTyping) object).peer.chat_id);
         } else if (object instanceof TLRPC.TL_messages_readHistory) {
             return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_readHistory) object).peer);
-        } else if (object instanceof TLRPC.TL_messages_readMessageContents) {
-            return AyuGhostUtils.getDialogId(((TLRPC.TL_messages_readMessageContents) object).peer);
         } else if (object instanceof TLRPC.TL_channels_readHistory) {
             return -((TLRPC.TL_channels_readHistory) object).channel.channel_id;
         } else if (object instanceof TLRPC.TL_channels_readMessageContents) {

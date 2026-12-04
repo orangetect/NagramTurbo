@@ -377,7 +377,7 @@ import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.SettingsSearchResult;
 import tw.nekomimi.nekogram.settings.RegexFiltersSettingActivity;
 import tw.nekomimi.nekogram.transtale.popupwrapper.AutoTranslatePopupWrapper;
-import com.radolyn.ayugram.utils.GhostModeExclusionPopupWrapper;
+import tw.nekomimi.nekogram.menu.ghostmode.GhostModeExclusionPopupWrapper;
 import tw.nekomimi.nekogram.transtale.popupwrapper.CustomForumTabsPopupWrapper;
 import tw.nekomimi.nekogram.transtale.popupwrapper.ShareTargetPopupWrapper;
 import tw.nekomimi.nekogram.DatacenterActivity;
