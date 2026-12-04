@@ -17,6 +17,7 @@ import tw.nekomimi.nekogram.NekoConfig;
 
 public class AyuState {
     private static final AyuStateVariable allowReadPacket = new AyuStateVariable();
+    private static final AyuStateVariable automaticallyScheduled = new AyuStateVariable();
     private static final AyuStateVariable hideSelection = new AyuStateVariable();
     private static final LongSparseArray<ArrayList<Integer>> deletePermitted = new LongSparseArray<>();
 
@@ -27,6 +28,15 @@ public class AyuState {
 
     public static boolean getAllowReadPacket() {
         return NekoConfig.sendReadMessagePackets || allowReadPacket.process();
+    }
+
+    public static void setAutomaticallyScheduled(boolean val, int resetAfter) {
+        automaticallyScheduled.val = val;
+        automaticallyScheduled.resetAfter = resetAfter;
+    }
+
+    public static boolean getAutomaticallyScheduled() {
+        return automaticallyScheduled.process();
     }
 
     public static void setHideSelection(boolean val, int resetAfter) {

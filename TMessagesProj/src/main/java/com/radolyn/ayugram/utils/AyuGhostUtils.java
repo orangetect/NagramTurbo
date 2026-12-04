@@ -3,9 +3,12 @@ package com.radolyn.ayugram.utils;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
+import android.util.Pair;
+
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
@@ -35,6 +38,56 @@ public class AyuGhostUtils {
 
     public static Long getDialogId(TLRPC.InputChannel peer) {
         return -peer.channel_id;
+    }
+
+    public static void markReadLocally(Integer accountId, long dialogId, int untilId, int unread) {
+        var controller = MessagesController.getInstance(accountId);
+        var storage = MessagesStorage.getInstance(accountId);
+
+        var markAsReadMessagesInbox = new LongSparseIntArray();
+        var stillUnreadMessagesCount = new LongSparseIntArray();
+
+        markAsReadMessagesInbox.put(dialogId, untilId);
+        stillUnreadMessagesCount.put(dialogId, unread);
+
+        controller.dialogs_read_inbox_max.put(dialogId, untilId);
+        storage.updateDialogsWithReadMessages(markAsReadMessagesInbox, null, null, stillUnreadMessagesCount, true);
+        storage.markMessagesAsRead(markAsReadMessagesInbox, null, null, true);
+    }
+
+    public static Pair<Long, Integer> getDialogIdAndMessageIdFromRequest(TLObject req) {
+        if (req instanceof TLRPC.TL_messages_readHistory) {
+            var readHistory = (TLRPC.TL_messages_readHistory) req;
+            var peer = readHistory.peer;
+            var maxId = readHistory.max_id;
+
+            var dialogId = getDialogId(peer);
+
+            return new Pair<>(dialogId, maxId);
+        } else if (req instanceof TLRPC.TL_messages_readDiscussion) {
+            var readDiscussion = (TLRPC.TL_messages_readDiscussion) req;
+            var peer = readDiscussion.peer;
+            var maxId = readDiscussion.read_max_id;
+
+            var dialogId = getDialogId(peer);
+
+            return new Pair<>(dialogId, maxId);
+        } else if (req instanceof TLRPC.TL_channels_readHistory) {
+            var readHistory = (TLRPC.TL_channels_readHistory) req;
+            var peer = readHistory.channel;
+            var maxId = readHistory.max_id;
+
+            var dialogId = getDialogId(peer);
+
+            return new Pair<>(dialogId, maxId);
+        }
+
+        // not implemented:
+        // - TL_messages_readEncryptedHistory
+        // - TL_messages_readMessageContents
+        // - TL_channels_readMessageContents
+
+        return null;
     }
 
     public static Long getDialogId(TLRPC.TL_inputEncryptedChat peer) {

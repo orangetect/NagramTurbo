@@ -11,8 +11,11 @@ package com.radolyn.ayugram;
 
 import static org.telegram.messenger.Utilities.random;
 
+import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.provider.Settings.Secure;
 import android.text.TextUtils;
 
 import androidx.core.util.Pair;
@@ -261,5 +264,54 @@ public class AyuUtils {
         }
 
         return Integer.MAX_VALUE; // no questions
+    }
+
+    @SuppressLint("HardwareIds")
+    public static String getDeviceIdentifier() {
+        return Secure.getString(ApplicationLoader.applicationContext.getContentResolver(), Secure.ANDROID_ID);
+    }
+
+    public static void killApplication(Activity activity) {
+        activity.finishAndRemoveTask();
+        int pid = android.os.Process.myPid();
+        android.os.Process.killProcess(pid);
+    }
+
+    public static void shiftEntities(ArrayList<TLRPC.MessageEntity> entities, int offset) {
+        if (entities == null || entities.isEmpty()) {
+            return;
+        }
+
+        for (var entity : entities) {
+            entity.offset += offset;
+        }
+    }
+
+    public static CharSequence shortify(CharSequence text, int maxLength) {
+        if (TextUtils.isEmpty(text) || text.length() <= maxLength) {
+            return text;
+        }
+
+        return text.subSequence(0, maxLength - 1) + "\u2026";
+    }
+
+    public static void blurify(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return;
+        }
+
+        if (!TextUtils.isEmpty(messageObject.messageOwner.message)) {
+            var entity = new TLRPC.TL_messageEntitySpoiler();
+            entity.offset = 0;
+            entity.length = messageObject.messageOwner.message.length();
+            if (messageObject.messageOwner.entities == null) {
+                messageObject.messageOwner.entities = new ArrayList<>();
+            }
+            messageObject.messageOwner.entities.add(entity);
+        }
+
+        if (messageObject.messageOwner.media != null) {
+            messageObject.messageOwner.media.spoiler = true;
+        }
     }
 }
