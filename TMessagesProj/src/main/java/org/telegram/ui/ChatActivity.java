@@ -44364,7 +44364,7 @@ public class ChatActivity extends BaseFragment implements
                 restartSticker(cell);
                 emojiAnimationsOverlay.onTapItem(cell, ChatActivity.this, true);
                 chatListView.cancelClickRunnables(false);
-            } else if (message.needDrawBluredPreview()) {
+            } else if (message.needDrawBluredPreview() && !message.isAyuDeleted()) {
                 Runnable openAction = sendSecretMessageRead(message, false);
                 Runnable closeAction = sendSecretMediaDelete(message);
                 cell.invalidate();

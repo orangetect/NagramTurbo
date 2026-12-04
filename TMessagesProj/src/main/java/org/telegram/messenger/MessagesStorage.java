@@ -79,6 +79,7 @@ import me.vkryl.core.BitwiseUtils;
 
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
+import com.radolyn.ayugram.AyuConstants;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -4952,6 +4953,7 @@ public class MessagesStorage extends BaseController {
                 ArrayList<String> namesToDelete = new ArrayList<>();
                 ArrayList<Pair<Long, Integer>> idsToDelete = new ArrayList<>();
                 ArrayList<TLRPC.Message> messages = new ArrayList<>();
+                ArrayList<Integer> ayuDeletedMids = new ArrayList<>();
                 ArrayList<TLRPC.Message> changedSavedMessages = null;
                 cursor = database.queryFinalized(String.format(Locale.US, "SELECT data, mid, date, uid, custom_params FROM messages_v2 WHERE mid IN (%s) AND uid = %d", TextUtils.join(",", mids), dialogId));
                 while (cursor.next()) {
@@ -4961,6 +4963,38 @@ public class MessagesStorage extends BaseController {
                         message.readAttachPath(data, getUserConfig().clientUserId);
                         data.reuse();
                         if (message.media != null) {
+                            // --- AyuGram hook: keep TTL media that Ayu saves ---
+                            // If this message will be saved as deleted, keep it fully intact
+                            // (media in DB, media in memory, file on disk) so it stays visible
+                            // in the chat like a recalled message, instead of being wiped to an
+                            // expired placeholder. Decide BEFORE addFilesToDelete so its file is
+                            // not collected for deletion. (saveDeletedMessageFor may block on the
+                            // storage queue when the sender is not in memory; we are ON the
+                            // storage queue here, so only call it when the sender is already
+                            // loaded, otherwise let the message expire normally.)
+                            long ayuFromUserId = message.from_id != null ? message.from_id.user_id : 0;
+                            boolean ayuSaveDeleted = false;
+                            if (ayuFromUserId != 0) {
+                                if (MessagesController.getInstance(currentAccount).getUser(ayuFromUserId) != null) {
+                                    ayuSaveDeleted = AyuSavePreferences.saveDeletedMessageFor(currentAccount, dialogId, ayuFromUserId);
+                                }
+                            } else {
+                                ayuSaveDeleted = AyuSavePreferences.saveDeletedMessageFor(currentAccount, dialogId, 0);
+                            }
+                            if (ayuSaveDeleted) {
+                                if (NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
+                                    var prefs = new AyuSavePreferences(message, currentAccount);
+                                    prefs.setDialogId(dialogId);
+                                    AyuMessagesController.getInstance().onMessageEditedForce(prefs);
+                                }
+                                {
+                                    var prefs = new AyuSavePreferences(message, currentAccount);
+                                    prefs.setDialogId(dialogId);
+                                    AyuMessagesController.getInstance().onMessageDeleted(prefs);
+                                }
+                                ayuDeletedMids.add(cursor.intValue(1));
+                                continue;
+                            }
                             if (!addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, true)) {
                                 continue;
                             } else {
@@ -4969,11 +5003,6 @@ public class MessagesStorage extends BaseController {
                                     var prefs = new AyuSavePreferences(message, currentAccount);
                                     prefs.setDialogId(dialogId);
                                     AyuMessagesController.getInstance().onMessageEditedForce(prefs);
-                                }
-                                if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
-                                    var prefs = new AyuSavePreferences(message, currentAccount);
-                                    prefs.setDialogId(dialogId);
-                                    AyuMessagesController.getInstance().onMessageDeleted(prefs);
                                 }
                                 // --- AyuGram hook
                                 if (message.media.document != null) {
@@ -5092,6 +5121,16 @@ public class MessagesStorage extends BaseController {
                 }
                 AndroidUtilities.runOnUIThread(() -> getFileLoader().cancelLoadFiles(namesToDelete));
                 getFileLoader().deleteFiles(filesToDelete, 0);
+                if (!ayuDeletedMids.isEmpty()) {
+                    // --- AyuGram hook: mark the kept TTL messages as deleted in the chat ---
+                    // Mirrors MessagesController Hook 1: the ChatActivity handler marks the
+                    // in-memory message ayuDeleted and refreshes the row, so the photo stays
+                    // visible (its media and file were kept intact above).
+                    final ArrayList<Integer> ayuMidsFinal = new ArrayList<>(ayuDeletedMids);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogId, ayuMidsFinal);
+                    });
+                }
                 if (changedSavedMessages != null) {
                     final ArrayList<TLRPC.Message> finalChangedSavedMessages = changedSavedMessages;
                     AndroidUtilities.runOnUIThread(() -> {
