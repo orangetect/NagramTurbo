@@ -4970,6 +4970,11 @@ public class MessagesStorage extends BaseController {
                                     prefs.setDialogId(dialogId);
                                     AyuMessagesController.getInstance().onMessageEditedForce(prefs);
                                 }
+                                if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+                                    var prefs = new AyuSavePreferences(message, currentAccount);
+                                    prefs.setDialogId(dialogId);
+                                    AyuMessagesController.getInstance().onMessageDeleted(prefs);
+                                }
                                 // --- AyuGram hook
                                 if (message.media.document != null) {
                                     message.media.document = new TLRPC.TL_documentEmpty();

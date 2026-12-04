@@ -11,6 +11,7 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -19,6 +20,7 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -72,6 +74,8 @@ import android.widget.TextView;
 import androidx.media3.common.C;
 import androidx.media3.exoplayer.ExoPlayer;
 
+import com.radolyn.ayugram.proprietary.AyuMessageUtils;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -79,22 +83,29 @@ import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.MediaController;
+import org.telegram.messenger.MessageHelper;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.utils.WindowVisibilityManager;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenu;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextSelectionHelper;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.AnimationProperties;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PlayPauseDrawable;
@@ -113,6 +124,8 @@ import java.util.Arrays;
 import java.util.Locale;
 
 import tw.nekomimi.nekogram.NekoXConfig;
+
+import xyz.nextalone.nagram.NaConfig;
 
 public class SecretMediaViewer implements NotificationCenter.NotificationCenterDelegate, GestureDetector.OnGestureListener, GestureDetector.OnDoubleTapListener {
 
@@ -349,6 +362,8 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
     private VideoPlayer videoPlayer;
     private boolean isPlaying;
     private ActionBar actionBar;
+    private ActionBarMenuItem saveItem;
+    private static final int MENU_SAVE_TTL = 1;
     private AnimatorSet currentActionBarAnimation;
     private boolean videoWatchedOneTime;
     private boolean closeVideoAfterWatch;
@@ -867,11 +882,17 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitleRightMargin(dp(70));
         containerView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        ActionBarMenu menu = actionBar.createMenu();
+        saveItem = menu.addItem(MENU_SAVE_TTL, R.drawable.msg_download);
+        saveItem.setContentDescription(LocaleController.getString(R.string.SaveToGallery));
+        saveItem.setVisibility(false);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     closePhoto(true, false);
+                } else if (id == MENU_SAVE_TTL) {
+                    saveCurrentMedia();
                 }
             }
         });
@@ -1514,14 +1535,25 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             } else {
                 playerRetryPlayCount = 1;
                 actionBar.setTitle(LocaleController.getString(R.string.DisappearingVideo));
-                File f = new File(messageObject.messageOwner.attachPath);
-                if (f.exists()) {
+                File f = !TextUtils.isEmpty(messageObject.messageOwner.attachPath) ? new File(messageObject.messageOwner.attachPath) : null;
+                if (f != null && f.exists()) {
                     preparePlayer(f);
                 } else {
                     File file = messageObject.isLivePhoto() ? FileLoader.getInstance(currentAccount).getPathToAttach(document, null, true) : FileLoader.getInstance(currentAccount).getPathToMessage(messageObject.messageOwner);
-                    File encryptedFile = new File(file.getAbsolutePath() + ".enc");
-                    if (encryptedFile.exists()) {
-                        file = encryptedFile;
+                    File encryptedFile = file != null ? new File(file.getAbsolutePath() + ".enc") : null;
+                    if (encryptedFile != null && encryptedFile.exists()) {
+                        // save deleted: try to decrypt and save to attachments path for persistence
+                        File decryptedFile = AyuMessageUtils.decryptAndSaveMedia(file.getName(), encryptedFile, messageObject);
+                        if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                            file = decryptedFile;
+                        } else {
+                            file = encryptedFile;
+                        }
+                    } else if (file == null || !file.exists() || file.length() <= 0) {
+                        String filePath = MessageHelper.getPathToMessage(messageObject);
+                        if (!TextUtils.isEmpty(filePath)) {
+                            file = new File(filePath);
+                        }
                     }
                     preparePlayer(file);
                 }
@@ -1533,12 +1565,32 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             actionBar.setTitle(LocaleController.getString(R.string.DisappearingPhoto));
             TLRPC.PhotoSize sizeFull = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, AndroidUtilities.getPhotoSize());
             centerImage.setImage(ImageLocation.getForObject(sizeFull, messageObject.photoThumbsObject), null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, -1, null, messageObject, 2);
+            // save deleted: try to decrypt and save photo to attachments path for persistence
+            File photoFile = sizeFull != null ? FileLoader.getInstance(currentAccount).getPathToAttach(sizeFull, true) : null;
+            if (photoFile != null) {
+                File encryptedPhotoFile = new File(photoFile.getAbsolutePath() + ".enc");
+                if (encryptedPhotoFile.exists()) {
+                    File decryptedFile = AyuMessageUtils.decryptAndSaveMedia(photoFile.getName(), encryptedPhotoFile, messageObject);
+                    if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                        centerImage.setImage(decryptedFile.getAbsolutePath(), null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, "jpg", 0);
+                    }
+                } else {
+                    String filePath = MessageHelper.getPathToMessage(messageObject);
+                    if (!TextUtils.isEmpty(filePath)) {
+                        photoFile = new File(filePath);
+                        if (photoFile.exists() && photoFile.length() > 0) {
+                            centerImage.setImage(photoFile.getAbsolutePath(), null, currentThumb != null ? new BitmapDrawable(currentThumb.bitmap) : null, "jpg", 0);
+                        }
+                    }
+                }
+            }
 
             if (sizeFull != null) {
                 videoWidth = sizeFull.w;
                 videoHeight = sizeFull.h;
             }
         }
+        updateSaveItemVisibility();
         setCurrentCaption(messageObject, "", false, false);
         setCurrentCaption(messageObject, messageObject.caption, false, true);
         toggleActionBar(true, false);
@@ -1975,6 +2027,137 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
 
     public MessageObject getCurrentMessageObject() {
         return currentMessageObject;
+    }
+
+    private void updateSaveItemVisibility() {
+        if (saveItem == null) {
+            return;
+        }
+        boolean visible = false;
+        if (currentMessageObject != null && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+            MessageObject message = currentMessageObject;
+            if (message.messageOwner.ttl > 0 || message.isVoiceOnce() || message.isRoundOnce()) {
+                boolean expired;
+                if (message.getDocument() != null) {
+                    expired = AyuMessageUtils.isExpiredDocument(message);
+                } else {
+                    expired = AyuMessageUtils.isExpiredPhoto(message);
+                }
+                visible = !expired;
+            }
+        }
+        saveItem.setVisibility(visible);
+    }
+
+    private void saveCurrentMedia() {
+        MessageObject ttlMessage = currentMessageObject;
+        if (ttlMessage == null || parentActivity == null) {
+            return;
+        }
+        if ((Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && parentActivity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            parentActivity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            File fileToSave = null;
+            TLRPC.Document document = ttlMessage.getDocument();
+            // save voiceOnce and roundOnce, see SecretVoicePlayer.setCell
+            if (ttlMessage.isVoiceOnce() || ttlMessage.isRoundOnce()) {
+                if (document != null) {
+                    fileToSave = FileLoader.getInstance(currentAccount).getPathToAttach(document);
+                    if (fileToSave != null && !fileToSave.exists()) {
+                        fileToSave = new File(fileToSave.getPath() + ".enc");
+                    }
+                    if (fileToSave == null || !fileToSave.exists()) {
+                        fileToSave = FileLoader.getInstance(currentAccount).getPathToMessage(ttlMessage.messageOwner);
+                        if (fileToSave != null && !fileToSave.exists()) {
+                            fileToSave = new File(fileToSave.getPath() + ".enc");
+                        }
+                    }
+                    if ((fileToSave == null || !fileToSave.exists()) && ttlMessage.messageOwner.attachPath != null) {
+                        fileToSave = new File(ttlMessage.messageOwner.attachPath);
+                    }
+                    if (fileToSave != null && fileToSave.exists() && fileToSave.getName().endsWith(".enc")) {
+                        File decryptedFile = AyuMessageUtils.decryptAndSaveMedia(fileToSave.getName().replace(".enc", ""), fileToSave, ttlMessage);
+                        if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                            fileToSave = decryptedFile;
+                        }
+                    }
+                    if (fileToSave != null && fileToSave.exists()) {
+                        MediaController.saveFile(fileToSave.getAbsolutePath(), parentActivity, 2, null, null);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (parentActivity != null) {
+                                BulletinFactory.of(containerView, null).createDownloadBulletin(BulletinFactory.FileType.VIDEO_TO_DOWNLOADS).show();
+                            }
+                        });
+                    } else {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (parentActivity != null) {
+                                BulletinFactory.of(containerView, null).createErrorBulletin(LocaleController.getString(R.string.UnsupportedAttachment)).show();
+                            }
+                        });
+                    }
+                }
+                return;
+            }
+            // TTL media with encryption, see SecretMediaViewer.openMedia
+            if (document != null) {
+                if (ttlMessage.messageOwner.attachPath != null) {
+                    fileToSave = new File(ttlMessage.messageOwner.attachPath);
+                    if (!fileToSave.exists()) {
+                        fileToSave = null;
+                    }
+                }
+                if (fileToSave == null) {
+                    fileToSave = FileLoader.getInstance(currentAccount).getPathToMessage(ttlMessage.messageOwner);
+                    if (fileToSave != null) {
+                        File encryptedFile = new File(fileToSave.getAbsolutePath() + ".enc");
+                        if (encryptedFile.exists()) {
+                            File decryptedFile = AyuMessageUtils.decryptAndSaveMedia(fileToSave.getName(), encryptedFile, ttlMessage);
+                            if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                                fileToSave = decryptedFile;
+                            }
+                        }
+                    }
+                }
+            } else {
+                TLRPC.PhotoSize sizeFull = FileLoader.getClosestPhotoSizeWithSize(ttlMessage.photoThumbs, AndroidUtilities.getPhotoSize());
+                if (sizeFull != null) {
+                    fileToSave = FileLoader.getInstance(currentAccount).getPathToAttach(sizeFull, true);
+                    if (fileToSave == null || !fileToSave.exists()) {
+                        if (fileToSave != null) {
+                            File encryptedPhotoFile = new File(fileToSave.getAbsolutePath() + ".enc");
+                            if (encryptedPhotoFile.exists()) {
+                                File decryptedFile = AyuMessageUtils.decryptAndSaveMedia(fileToSave.getName(), encryptedPhotoFile, ttlMessage);
+                                if (decryptedFile != null && decryptedFile.exists() && decryptedFile.length() > 0) {
+                                    fileToSave = decryptedFile;
+                                } else {
+                                    fileToSave = null;
+                                }
+                            } else {
+                                fileToSave = null;
+                            }
+                        } else {
+                            fileToSave = null;
+                        }
+                    }
+                }
+            }
+            if (fileToSave != null && fileToSave.exists()) {
+                MediaController.saveFile(fileToSave.getAbsolutePath(), parentActivity, ttlMessage.isVideo() ? 2 : 0, null, null);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (parentActivity != null) {
+                        BulletinFactory.of(containerView, null).createDownloadBulletin(ttlMessage.isVideo() ? BulletinFactory.FileType.VIDEO_TO_DOWNLOADS : BulletinFactory.FileType.PHOTO).show();
+                    }
+                });
+            } else {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (parentActivity != null) {
+                        BulletinFactory.of(containerView, null).createErrorBulletin(LocaleController.getString(R.string.UnsupportedAttachment)).show();
+                    }
+                });
+            }
+        });
     }
 
     public boolean closePhoto(boolean animated, boolean byDelete) {
