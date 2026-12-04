@@ -797,6 +797,22 @@ public class LocaleController {
                 applyLanguage(currentInfo, override, true, UserConfig.selectedAccount);
             } catch (Exception e) {
                 FileLog.e(e);
+                android.util.Log.e("nagram", "LocaleController init failed", e);
+            }
+
+            if (currentLocaleInfo == null) {
+                // Initial applyLanguage failed (e.g. MessagesController not ready yet on
+                // first launch). Retry with the built-in English locale so the app ends
+                // up with a working language instead of LOC_ERR everywhere.
+                try {
+                    LocaleInfo enInfo = getLanguageFromDict("en");
+                    if (enInfo != null) {
+                        applyLanguage(enInfo, false, true, UserConfig.selectedAccount);
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                    android.util.Log.e("nagram", "LocaleController fallback to en failed", e);
+                }
             }
 
             try {
