@@ -1504,6 +1504,19 @@ public class LocaleController {
     }
 
     public LocaleInfo getCurrentLocaleInfo() {
+        if (currentLocaleInfo == null) {
+            LocaleInfo info = getLanguageFromDict("en");
+            if (info == null) {
+                info = new LocaleInfo();
+                info.name = "English";
+                info.nameEnglish = "English";
+                info.shortName = "en";
+                info.baseLangCode = "en";
+                info.pluralLangCode = "en";
+                info.builtIn = true;
+            }
+            currentLocaleInfo = info;
+        }
         return currentLocaleInfo;
     }
 

@@ -56,6 +56,7 @@ import org.telegram.ui.Components.TranslateAlert2;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class RestrictedLanguagesSelectActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
@@ -82,7 +83,9 @@ public class RestrictedLanguagesSelectActivity extends BaseFragment implements N
             gotRestrictedLanguages = true;
         }
         if (restrictedLanguages == null) {
-            restrictedLanguages = Sets.newHashSet(LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode);
+            LocaleController.LocaleInfo localeInfo = LocaleController.getInstance().getCurrentLocaleInfo();
+            String langCode = localeInfo != null && localeInfo.pluralLangCode != null ? localeInfo.pluralLangCode : Locale.getDefault().getLanguage();
+            restrictedLanguages = Sets.newHashSet(langCode);
         }
         return restrictedLanguages;
     }
@@ -535,7 +538,8 @@ public class RestrictedLanguagesSelectActivity extends BaseFragment implements N
 
         if (version != LAST_DO_NOT_TRANSLATE_VERSION || accountsChanged && !manualChanged) {
             getExtendedDoNotTranslate(languages -> {
-                final String currentLangCode = LocaleController.getInstance().getCurrentLocaleInfo().pluralLangCode;
+                LocaleController.LocaleInfo localeInfo = LocaleController.getInstance().getCurrentLocaleInfo();
+                final String currentLangCode = localeInfo != null && localeInfo.pluralLangCode != null ? localeInfo.pluralLangCode : Locale.getDefault().getLanguage();
 
                 languages.addAll(getRestrictedLanguages());
                 SharedPreferences.Editor edit = MessagesController.getGlobalMainSettings().edit();
