@@ -771,16 +771,24 @@ public class LocaleController {
         systemDefaultLocale = Locale.getDefault();
         is24HourFormat = DateFormat.is24HourFormat(ApplicationLoader.applicationContext);
         LocaleInfo currentInfo = null;
-        boolean override = false;
 
         try {
             try {
-                SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+                // Read the saved language directly from "mainconfig" instead of via
+                // MessagesController.getGlobalMainSettings(): getInstance(0) triggers
+                // heavy MessagesController init during LocaleController construction
+                // and throws (static-init NPE, see logcat "LocaleController init failed"),
+                // which forced an English fallback on every restart and lost the
+                // user's language. "mainconfig" is the same file getGlobalMainSettings()
+                // returns for account 0.
+                SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
                 String lang = preferences.getString("language", null);
                 if (lang != null) {
                     currentInfo = getLanguageFromDict(lang);
                     if (currentInfo != null) {
-                        override = true;
+                        // The language is already saved in prefs; mark the explicit
+                        // override without re-saving through MessagesController.
+                        languageOverride = currentInfo.shortName;
                     }
                 }
 
@@ -794,7 +802,10 @@ public class LocaleController {
                     }
                 }
 
-                applyLanguage(currentInfo, override, true, UserConfig.selectedAccount);
+                // override=false: the language is already in prefs, so there is
+                // nothing to re-save; this keeps applyLanguage from calling
+                // getGlobalMainSettings() and hitting the same init failure.
+                applyLanguage(currentInfo, false, true, UserConfig.selectedAccount);
             } catch (Exception e) {
                 FileLog.e(e);
                 android.util.Log.e("nagram", "LocaleController init failed", e);
