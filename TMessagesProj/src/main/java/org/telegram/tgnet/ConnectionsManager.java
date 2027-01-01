@@ -38,6 +38,7 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.CaptchaController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.EmuDetector;
+import org.telegram.messenger.FeedReports;
 import org.telegram.messenger.FileLoadOperation;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -292,9 +293,9 @@ public class ConnectionsManager extends BaseController {
             mainPreferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig" + currentAccount, Activity.MODE_PRIVATE);
         }
         forceTryIpV6 = mainPreferences.getBoolean("forceTryIpV6", false);
-        boolean userPremium = false;
+        boolean userPremium = NekoConfig.enhancedFileLoader.Bool();
         if (getUserConfig().getCurrentUser() != null) {
-            userPremium = getUserConfig().getCurrentUser().premium;
+            userPremium = userPremium || getUserConfig().getCurrentUser().premium;
         }
         init(BuildConfig.VERSION_CODE, TLRPC.LAYER, NekoXConfig.currentAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
     }
@@ -811,6 +812,18 @@ public class ConnectionsManager extends BaseController {
         native_setUserId(currentAccount, id);
     }
 
+    public void syncUserPremium() {
+        TLRPC.User user = getUserConfig().getCurrentUser();
+        boolean premium = (user != null && user.premium) || NekoConfig.enhancedFileLoader.Bool();
+        native_setUserPremium(currentAccount, premium);
+    }
+
+    public static void updateEnhancedFileLoader() {
+        for (int a : SharedConfig.activeAccounts) {
+            getInstance(a).syncUserPremium();
+        }
+    }
+
     public void checkConnection() {
         byte selectedStrategy = getIpStrategy();
         if (BuildVars.LOGS_ENABLED) {
@@ -867,8 +880,15 @@ public class ConnectionsManager extends BaseController {
             packageId = "";
         }
 
+        // Server config: the account's sessions run on the Rust MTProto engine (jni/tgnet/EngineHost.h).
+        // Read at each account's first init, so a change takes effect after a restart.
+        native_setRustEngine(currentAccount, isMtprotoEngineEnabled(currentAccount));
         native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
         checkConnection();
+    }
+
+    private static boolean isMtprotoEngineEnabled(int account) {
+        return org.telegram.messenger.AppGlobalConfig.mtprotoEngineAtStart(account);
     }
 
     public static void setLangCode(String langCode) {
@@ -1025,14 +1045,11 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onConnectionStateChanged(final int state, final int currentAccount) {
-        try {
-            AndroidUtilities.runOnUIThread(() -> {
-                getInstance(currentAccount).connectionState = state;
-                AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
-            });
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+        AndroidUtilities.runOnUIThread(() -> {
+            getInstance(currentAccount).connectionState = state;
+            FeedReports.connectionChanged(currentAccount, state); // reads in flight at a drop (O7)
+            AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+        });
     }
 
     public static boolean reseting;
@@ -1150,7 +1167,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onInternalPushReceived(final int currentAccount) {
-        if (MessagesController.getInstance(currentAccount).backgroundConnection) {
+        if (MessagesController.getInstance(currentAccount).config.backgroundConnection.get()) {
             KeepAliveJob.startJob();
         }
     }
@@ -1256,6 +1273,7 @@ public class ConnectionsManager extends BaseController {
 
     public static native int native_getConnectionState(int currentAccount);
     public static native void native_setUserId(int currentAccount, long id);
+    public static native void native_setUserPremium(int currentAccount, boolean premium);
     public static native void native_init(int currentAccount, int version, int layer, int apiId, String deviceModel, String systemVersion, String appVersion, String langCode, String systemLangCode, String configPath, String logPath, String regId, String cFingerprint, String installer, String packageId, int timezoneOffset, long userId, boolean userPremium, boolean enablePushConnection, boolean hasNetwork, int networkType, int performanceClass);
     public static native void native_setProxySettings(int currentAccount, String address, int port, String username, String password, String secret);
 
@@ -1266,9 +1284,8 @@ public class ConnectionsManager extends BaseController {
     public static native void native_setSystemLangCode(int currentAccount, String langCode);
 
     public static native void native_setJava(boolean useJavaByteBuffers);
-
     public static native void native_setJava(int instanceNum);
-
+    public static native void native_setRustEngine(int currentAccount, boolean value);
     public static native void native_setPushConnectionEnabled(int currentAccount, boolean value);
 
     public static native void native_applyDnsConfig(int currentAccount, long address, String phone, int date);

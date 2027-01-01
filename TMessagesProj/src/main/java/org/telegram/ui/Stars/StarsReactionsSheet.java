@@ -290,7 +290,7 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
             }
         };
         int[] steps_arr = new int[] { 1, 50, 100, /*250,*/ 500, 1_000, 2_000, 5_000, 7_500, 10_000 };
-        final long max = MessagesController.getInstance(currentAccount).starsPaidReactionAmountMax;
+        final long max = MessagesController.getInstance(currentAccount).config.starsPaidReactionAmountMax.get();
         ArrayList<Integer> steps = new ArrayList<>();
         for (int i = 0; i < steps_arr.length; ++i) {
             if (steps_arr[i] > max) {
@@ -583,15 +583,27 @@ public class StarsReactionsSheet extends BottomSheet implements NotificationCent
                     }
                 };
 
-                if (starsController.balanceAvailable() && starsController.getBalance().amount < totalStars) {
-                    if (liveStories) {
-                        new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_LIVE_COMMENTS, DialogObject.getShortName(currentAccount, dialogId), send, dialogId).show();
+                final Runnable proceedSend = () -> {
+                    if (starsController.balanceAvailable() && starsController.getBalance().amount < totalStars) {
+                        if (liveStories) {
+                            new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_LIVE_COMMENTS, DialogObject.getShortName(currentAccount, dialogId), send, dialogId).show();
+                        } else {
+                            new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_REACTIONS, chat == null ? "" : chat.title, send, dialogId).show();
+                        }
                     } else {
-                        new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, totalStars, StarsIntroActivity.StarsNeededSheet.TYPE_REACTIONS, chat == null ? "" : chat.title, send, dialogId).show();
+                        send.run();
                     }
-                } else {
-                    send.run();
+                };
+                if (!liveStories && onSendListener == null && xyz.nextalone.nagram.NaConfig.INSTANCE.shouldConfirmStarsReaction(currentAccount)) {
+                    xyz.nextalone.nagram.helper.StarsReactionConfirmHelper.createDialog(
+                            context,
+                            resourcesProvider,
+                            totalStars,
+                            proceedSend,
+                            null).show();
+                    return;
                 }
+                proceedSend.run();
             });
         }
 

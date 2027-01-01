@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Base64
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
+import org.telegram.messenger.UserConfig
 import tw.nekomimi.nekogram.config.ConfigItem
 import xyz.nextalone.nagram.helper.AvatarCornersHelper
 import xyz.nextalone.nagram.helper.DoubleTap
@@ -1084,6 +1085,34 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideChannelStarsReaction =
+        addConfig(
+            "HideChannelStarsReaction",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val confirmStarsReaction =
+        addConfig(
+            "ConfirmStarsReaction",
+            ConfigItem.configTypeBool,
+            false
+        )
+
+    @JvmStatic
+    fun isRealPremium(currentAccount: Int): Boolean {
+        val user = UserConfig.getInstance(currentAccount).currentUser
+        return user != null && user.premium
+    }
+
+    @JvmStatic
+    fun shouldHideChannelStarsReaction(currentAccount: Int): Boolean {
+        return isRealPremium(currentAccount) && hideChannelStarsReaction.Bool()
+    }
+
+    @JvmStatic
+    fun shouldConfirmStarsReaction(currentAccount: Int): Boolean {
+        return isRealPremium(currentAccount) && confirmStarsReaction.Bool()
+    }
     val disableActionBarButton =
         addConfig(
             "DisableActionBarButton",
@@ -1814,6 +1843,120 @@ object NaConfig {
     val removeMessageTail =
         addConfig(
             "RemoveMessageTail",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val homeLayoutVersion =
+        addConfig(
+            "HomeLayoutVersion",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val homeBottomBarVisible =
+        addConfig(
+            "HomeBottomBarVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeBottomBarCustomTabs =
+        addConfig(
+            "HomeBottomBarCustomTabs",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val homeBottomBarItems =
+        addConfig(
+            "HomeBottomBarItems",
+            ConfigItem.configTypeString,
+            "news,chats,contacts,settings,calls,profile"
+        )
+    val homeBottomBarHiddenItems =
+        addConfig(
+            "HomeBottomBarHiddenItems",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val homeBottomBarShowLabels =
+        addConfig(
+            "HomeBottomBarShowLabels",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeBottomBarWidthRatio =
+        addConfig(
+            "HomeBottomBarWidthRatio",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val homeBottomBarAlignment =
+        addConfig(
+            "HomeBottomBarAlignment",
+            ConfigItem.configTypeString,
+            "center"
+        )
+    val homeTopSearchButtonVisible =
+        addConfig(
+            "HomeTopSearchButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeTopPasscodeButtonVisible =
+        addConfig(
+            "HomeTopPasscodeButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val homeTopDownloadButtonMode =
+        addConfig(
+            "HomeTopDownloadButtonMode",
+            ConfigItem.configTypeString,
+            "auto"
+        )
+    val homeTopProxyButtonVisible =
+        addConfig(
+            "HomeTopProxyButtonVisible",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val homeTopMoreButtonVisible =
+        addConfig(
+            "HomeTopMoreButtonVisible",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val showContactOriginalName =
+        addConfig(
+            "ShowContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val autoFetchContactOriginalName =
+        addConfig(
+            "AutoFetchContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val allowBotContactOriginalName =
+        addConfig(
+            "AllowBotContactOriginalName",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val contactOriginalNameBot =
+        addConfig(
+            "ContactOriginalNameBot",
+            ConfigItem.configTypeString,
+            "MissRose_bot"
+        )
+    val deleteBotContactOriginalNameMessages =
+        addConfig(
+            "DeleteBotContactOriginalNameMessages",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val contactOriginalNameBotConfirmed =
+        addConfig(
+            "ContactOriginalNameBotConfirmed",
             ConfigItem.configTypeBool,
             false
         )
