@@ -89,8 +89,14 @@ jobs:
           print('resolved ok')
           PYEOF
           python3 /tmp/resolve_merge.py
+          # GITHUB_TOKEN cannot push workflow-file changes: restore .github/workflows
+          # wholesale to pre-merge HEAD (Turbo release.yml + this merge workflow),
+          # dropping every upstream workflow change incl. upstream-added files.
+          rm -rf .github/workflows
+          git checkout HEAD -- .github/workflows
           git add -A
           if git diff --cached --name-only --diff-filter=U | grep .; then echo "unresolved conflicts"; exit 1; fi
+          if git diff --cached -U0 | grep -E '^\+(<{7} |>{7} )'; then echo "conflict markers remain in staged changes"; exit 1; fi
           git commit -m "Merge NextAlone/Nagram 13.4.6 (1268) into Nagram Turbo"
           git push origin main
       - name: Trigger Release Build
