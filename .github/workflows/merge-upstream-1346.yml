@@ -1,0 +1,99 @@
+name: Merge upstream 13.4.6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge NextAlone/Nagram 13.4.6 (1268)
+        run: |
+          set -e
+          if git log --oneline -1 | grep -q "13.4.6"; then echo "already merged"; exit 0; fi
+          git config user.name "orangetect"
+          git config user.email "orangetect@users.noreply.github.com"
+          git remote add upstream https://github.com/NextAlone/Nagram.git
+          git fetch upstream main
+          git merge --no-commit --no-ff upstream/main || true
+          cat > /tmp/resolve_merge.py <<'PYEOF'
+          import pathlib, subprocess, sys
+
+          def union(f):
+              lines = pathlib.Path(f).read_text().splitlines(keepends=True)
+              out, state = [], 0
+              for ln in lines:
+                  if ln.startswith('<<<<<<< '): state = 1; continue
+                  if ln.startswith('=======') and state == 1: state = 2; continue
+                  if ln.startswith('>>>>>>> ') and state == 2: state = 0; continue
+                  out.append(ln)
+              assert state == 0, f
+              pathlib.Path(f).write_text(''.join(out))
+
+          # build.gradle: upstream version + Turbo deltas
+          subprocess.run(['git','checkout','upstream/main','--','TMessagesProj/build.gradle'],check=True)
+          p = pathlib.Path('TMessagesProj/build.gradle'); s = p.read_text()
+          def rep(a,b):
+              global s
+              assert a in s, a[:80]
+              s = s.replace(a,b,1)
+          rep("sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17",
+              "sourceCompatibility JavaVersion.VERSION_21\n        targetCompatibility JavaVersion.VERSION_21")
+          rep('''            appId = properties.getProperty("TELEGRAM_APP_ID") ?: System.getenv("TELEGRAM_APP_ID") ?: appId
+                      appHash = properties.getProperty("TELEGRAM_APP_HASH") ?: System.getenv("TELEGRAM_APP_HASH") ?: appHash''',
+          '''            // Environment wins over local.properties so CI can inject API keys
+                      // without touching the LOCAL_PROPERTIES secret (keystore passwords).
+                      appId = System.getenv("TELEGRAM_APP_ID") ?: properties.getProperty("TELEGRAM_APP_ID") ?: appId
+                      appHash = System.getenv("TELEGRAM_APP_HASH") ?: properties.getProperty("TELEGRAM_APP_HASH") ?: appHash''')
+          rep("""    bundle {
+                  language {""",
+          """    defaultConfig {
+                  javaCompileOptions {
+                      annotationProcessorOptions {
+                          arguments += ['room.schemaLocation': "$projectDir/schemas".toString()]
+                      }
+                  }
+              }
+
+              kotlinOptions {
+                  jvmTarget = JavaVersion.VERSION_21.toString()
+              }
+
+              bundle {
+                  language {""")
+          rep("useLegacyPackaging true","useLegacyPackaging false")
+          rep('String.format("Nagram-v%s(%s)", verName, verCode)','String.format("NagramTurbo-v%s(%s)", verName, verCode)')
+          rep("implementation 'org.unifiedpush.android:connector:3.1.2'",
+          """implementation 'org.unifiedpush.android:connector:3.1.2'
+              // AyuGram Room DB (ported from NagramX): must be kapt, not annotationProcessor
+              implementation 'androidx.room:room-runtime:2.8.4'
+              kapt 'androidx.room:room-compiler:2.8.4'
+              // Translator library needed by ported RealMicrosoftTranslator
+              implementation 'app.nekogram.translator:translator:1.6.0'""")
+          p.write_text(s)
+
+          for f in ["TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoExperimentalSettingsActivity.java",
+                    "TMessagesProj/src/main/res/values/strings.xml",
+                    "TMessagesProj/src/main/res/values/strings_na.xml"]:
+              union(f)
+
+          for f,head in [('docs/releases/1268.md','# Nagram Turbo v13.4.6 (1268)\n\n基座更新到 NextAlone/Nagram 13.4.6，保留 NagramX 移植功能（防撤回、闪照保存、幽灵模式、本地大会员等）。以下为上游更新说明。\n\n'),
+          ('docs/releases/1268.en.md','# Nagram Turbo v13.4.6 (1268)\n\nBase updated to NextAlone/Nagram 13.4.6, keeping the ported NagramX features (anti-recall, view-once saving, ghost mode, local Premium, etc.). Upstream notes follow.\n\n')]:
+              pp = pathlib.Path(f); ss = pp.read_text()
+              if not ss.startswith('# Nagram Turbo'):
+                  pp.write_text(head+ss)
+          print('resolved ok')
+          PYEOF
+          python3 /tmp/resolve_merge.py
+          git add -A
+          if git diff --cached --name-only --diff-filter=U | grep .; then echo "unresolved conflicts"; exit 1; fi
+          git commit -m "Merge NextAlone/Nagram 13.4.6 (1268) into Nagram Turbo"
+          git push origin main
+      - name: Trigger Release Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "Release Build" --ref main
