@@ -231,9 +231,13 @@ dependencies {
     implementation 'com.jaredrummler:truetypeparser-light:1.0.0'
     // add for up
     implementation 'org.unifiedpush.android:connector:3.1.2'
-    // AyuGram Room DB (ported from NagramX): must be kapt, not annotationProcessor
+    // AyuGram Room DB (ported from NagramX): Room compiler must run as an
+    // annotation processor that actually sees the entities. Upstream 13.4.6
+    // (AGP 9 built-in Kotlin, ObjectBox on KSP) no longer applies kapt, so
+    // the compiler goes through KSP like ObjectBox; plain annotationProcessor
+    // would be ignored and AyuDatabase_Impl never generated.
     implementation 'androidx.room:room-runtime:2.8.4'
-    kapt 'androidx.room:room-compiler:2.8.4'
+    ksp 'androidx.room:room-compiler:2.8.4'
     // Translator library needed by ported RealMicrosoftTranslator
     implementation 'app.nekogram.translator:translator:1.6.0'
     // add for copy webm and tgs to gif
@@ -359,18 +363,6 @@ android {
         }
     }
 
-    defaultConfig {
-        javaCompileOptions {
-            annotationProcessorOptions {
-                arguments += ['room.schemaLocation': "$projectDir/schemas".toString()]
-            }
-        }
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_21.toString()
-    }
-
     bundle {
         language {
             enableSplit = false
@@ -445,6 +437,18 @@ android {
     }
 
     namespace "org.telegram.messenger"
+}
+
+// Room schema export location (KSP argument; was annotationProcessorOptions under kapt)
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas".toString())
+}
+
+// AGP 9 built-in Kotlin: jvmTarget via top-level kotlin block, matching Java 21 above
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
 }
 
 androidComponents {
